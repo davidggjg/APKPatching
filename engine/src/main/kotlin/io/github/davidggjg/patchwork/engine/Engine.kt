@@ -10,6 +10,8 @@ import app.morphe.patcher.apk.SplitArchive
 import app.morphe.patcher.apk.TargetDevice
 import app.morphe.patcher.patch.Patch
 import app.morphe.patcher.resource.CpuArchitecture
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.io.File
 import java.util.zip.ZipFile
 
@@ -18,7 +20,14 @@ class PatchFailure(val patch: String, val source: String?, cause: Throwable) :
     Exception("The patch \"$patch\" failed: ${cause.message ?: cause}", cause)
 
 /** One run, from an APK or a split archive and a choice of patches to a signed APK. */
-class Engine(private val request: PatchRequest, private val emit: (EngineEvent) -> Unit) {
+class Engine internal constructor(
+    private val request: PatchRequest,
+    /** Patches that come from no file, for tests. */
+    private val extra: List<Patch>,
+    private val emit: (EngineEvent) -> Unit
+) {
+    constructor(request: PatchRequest, emit: (EngineEvent) -> Unit) : this(request, emptyList(), emit)
+
     private class Chosen(val key: String, val source: String?, val patch: Patch)
 
     private val workDir = File(request.workDir)
@@ -66,7 +75,7 @@ class Engine(private val request: PatchRequest, private val emit: (EngineEvent) 
             request.appLabel?.takeIf { it.isNotBlank() }?.let(BuiltInPatches::label),
             request.popups?.takeIf { it.popups.isNotEmpty() }?.let(BuiltInPatches::popups)
         ).map { Chosen(it.name!!, null, it) }
-        return (fromBundles + builtIn).also { check(it.isNotEmpty()) { "Nothing was chosen to patch" } }
+        return (fromBundles + extra.map { Chosen(it.name!!, null, it) } + builtIn).also { check(it.isNotEmpty()) { "Nothing was chosen to patch" } }
     }
 
     private fun prepareInput(input: File): Pair<File, Map<String, File>> {
@@ -96,7 +105,7 @@ class Engine(private val request: PatchRequest, private val emit: (EngineEvent) 
         )
         return Patcher(config).use { patcher ->
             stage(Stage.PATCH)
-            patcher += chosen.mapTo(LinkedHashSet()) { it.patch }
+            patcher += chosen.mapTo(LinkedHashSet()) { it.patch }.apply { finishing(apk)?.let(::add) }
             var done = 0
             patcher().collect { result ->
                 val patch = byPatch[result.patch]
@@ -109,6 +118,14 @@ class Engine(private val request: PatchRequest, private val emit: (EngineEvent) 
             patcher.writeApk(output)
             ApkManifest.of(output).packageName
         }
+    }
+
+    /** Our own patches leave nothing to be put right. */
+    private fun finishing(apk: File): Patch? {
+        if (request.bundles.isEmpty() && extra.isEmpty() || !request.guardDialogs && !request.ownPackage) return null
+        val chosenNames = request.bundles.flatMap { it.options.values }.flatMap { it.values }
+            .mapNotNullTo(HashSet()) { (it as? JsonPrimitive)?.contentOrNull }
+        return finishingPatch(apk, request.packageName, request.guardDialogs, request.ownPackage, chosenNames)
     }
 
     /** The best of the device's architectures the APK has code for, or none when it has none to choose from. */

@@ -113,6 +113,7 @@ jobs:
         run: |
           tools/fetch-test-data.sh "$RUNNER_TEMP/testdata"
           ./gradlew :app:assembleRelease :e2e:assembleRelease -PdebugSigned --console=plain
+          PATCHWORK_TEST_DATA="$RUNNER_TEMP/testdata" ./gradlew :engine:test --tests '*ForeignPatchesTest' --console=plain
       - name: Go the whole way a user goes
         run: tools/run-on-emulator.sh ${{ matrix.api }} "$RUNNER_TEMP/testdata"
       - uses: actions/upload-artifact@v7

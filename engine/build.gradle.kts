@@ -19,7 +19,10 @@ kotlin {
 }
 
 val dexer by configurations.creating
-val hookClasses by configurations.creating {
+val hookClasses by configurations.creating { classesOfAndroidLibrary() }
+val nagClasses by configurations.creating { classesOfAndroidLibrary() }
+
+fun Configuration.classesOfAndroidLibrary() {
     isCanBeConsumed = false
     isTransitive = false
     attributes {
@@ -32,18 +35,22 @@ val hookClasses by configurations.creating {
 dependencies {
     api(libs.serialization.json)
     api(libs.morphe.patcher)
+    implementation(libs.smali.dexlib2)
     implementation(libs.coroutines.core)
     dexer(libs.r8)
     hookClasses(project(":hook"))
+    nagClasses(project(":nag"))
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.junit)
 }
 
-/** Turns the hook into the one dex file that is merged into every app that gets popups. */
-abstract class DexHook : DefaultTask() {
+/** Turns a library into the one dex file that is merged into an app. */
+abstract class DexLibrary : DefaultTask() {
     @get:Classpath abstract val dexer: ConfigurableFileCollection
     @get:Classpath abstract val classes: ConfigurableFileCollection
+    /** Named so that R8, when it shrinks the app, does not take the jar around it for one of dex files. */
+    @get:Input abstract val fileName: Property<String>
     @get:OutputDirectory abstract val output: DirectoryProperty
     @get:Inject abstract val exec: ExecOperations
     @get:Inject abstract val files: FileSystemOperations
@@ -62,18 +69,26 @@ abstract class DexHook : DefaultTask() {
             standardOutput = ByteArrayOutputStream()
             errorOutput = ByteArrayOutputStream()
         }.assertNormalExitValue()
-        // Named so that R8, when it shrinks the app, does not take the jar around it for one of dex files
-        check(dir.resolve("classes.dex").renameTo(dir.resolve("hook.bin"))) { "The hook was not dexed" }
+        check(dir.resolve("classes.dex").renameTo(dir.resolve(fileName.get()))) { "Nothing was dexed" }
     }
 }
 
-val dexHook by tasks.registering(DexHook::class) {
+val dexHook by tasks.registering(DexLibrary::class) {
     dexer.from(configurations["dexer"])
     classes.from(hookClasses)
+    fileName.set("hook.bin")
     output.set(layout.buildDirectory.dir("generated/hook"))
 }
 
+val dexNag by tasks.registering(DexLibrary::class) {
+    dexer.from(configurations["dexer"])
+    classes.from(nagClasses)
+    fileName.set("nag.bin")
+    output.set(layout.buildDirectory.dir("generated/nag"))
+}
+
 sourceSets.main { resources.srcDir(dexHook) }
+sourceSets.test { resources.srcDir(dexNag) }
 
 /** `./gradlew :engine:patch --args="request.json"`, the engine from a computer. */
 tasks.register<JavaExec>("patch") {
@@ -85,5 +100,7 @@ tasks.test {
     // The heap a mid-range phone gives the engine
     maxHeapSize = "1024m"
     systemProperty("patchwork.testData", providers.environmentVariable("PATCHWORK_TEST_DATA").getOrElse(""))
+    // An app that ForeignPatchesTest leaves for the tests on a device
+    systemProperty("patchwork.foreignApk", layout.buildDirectory.file("foreign/foreign.apk").get().asFile.path)
     testLogging { events("passed", "skipped", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

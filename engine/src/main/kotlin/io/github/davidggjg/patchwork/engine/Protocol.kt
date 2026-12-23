@@ -27,7 +27,11 @@ data class PatchRequest(
     val keystore: KeystoreRef,
     val device: DeviceRef,
     /** Leaves out native code and split modules this device cannot use. */
-    val slim: Boolean = true
+    val slim: Boolean = true,
+    /** Keeps dialogs that the code of patches opens by itself from showing. */
+    val guardDialogs: Boolean = true,
+    /** Gives an app whose package a patch renamed a name of ours. */
+    val ownPackage: Boolean = true
 )
 
 @Serializable

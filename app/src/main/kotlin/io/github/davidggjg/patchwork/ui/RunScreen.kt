@@ -196,11 +196,14 @@ private fun Succeeded(first: HistoryEntry, state: RunState) {
         }
     }
     val needsMicroG = remember(state.id) { state.plan.sources.any { source -> source.patches.any { "gmscore" in it.lowercase() || "microg" in it.lowercase() } } }
-    if (needsMicroG && remember(entry.installedAt) { container.apks.installed("app.morphe.android.gms") } == null) Notice(
+    if (needsMicroG && remember(entry.installedAt) { MICROG.none { container.apks.installed(it) != null } }) Notice(
         Icons.Rounded.Key, stringResource(R.string.microg_title), stringResource(R.string.microg_text),
         actions = { NoticeButton(stringResource(R.string.microg_get)) { context.openWeb("https://github.com/MorpheApp/MicroG-RE/releases/latest") } }
     )
 }
+
+/** MicroG RE goes by the name the patches look for, which its newer builds may not. */
+private val MICROG = listOf("app.revanced.android.gms", "app.morphe.android.gms")
 
 @Composable
 fun ShareRow(entry: HistoryEntry, actions: ApkActions, save: () -> Unit) = Row(

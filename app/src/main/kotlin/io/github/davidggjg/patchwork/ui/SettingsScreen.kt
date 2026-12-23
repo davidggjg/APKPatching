@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.DarkMode
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.SpeakerNotesOff
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VpnKey
@@ -155,6 +157,8 @@ fun SettingsScreen() {
 
             SectionTitle(stringResource(R.string.patching))
             Patch(padding = PaddingValues(0.dp)) {
+                SwitchRow(stringResource(R.string.own_popups), settings.onlyOwnPopups, stringResource(R.string.own_popups_text), Icons.Rounded.SpeakerNotesOff) { change { copy(onlyOwnPopups = it) } }
+                SwitchRow(stringResource(R.string.own_packages), settings.ownPackages, stringResource(R.string.own_packages_text), Icons.Rounded.Badge) { change { copy(ownPackages = it) } }
                 SwitchRow(stringResource(R.string.slim), settings.slimApks, stringResource(R.string.slim_text), Icons.Rounded.Compress) { change { copy(slimApks = it) } }
                 var size by remember { mutableStateOf<Long?>(null) }
                 produceState(0L, settings.keepOriginals) { size = withContext(Dispatchers.IO) { container.apks.originalsSize() } }

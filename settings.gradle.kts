@@ -22,4 +22,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Patchwork"
-include(":app", ":engine", ":hook", ":e2e")
+include(":app", ":engine", ":hook", ":nag", ":e2e")

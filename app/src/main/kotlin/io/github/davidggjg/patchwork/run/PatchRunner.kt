@@ -169,7 +169,9 @@ class PatchRunner(private val context: Context, private val container: Container
                 locales = (0 until configuration.locales.size()).map { configuration.locales[it].toLanguageTag() },
                 densityDpi = configuration.densityDpi
             ),
-            slim = container.settings.value.slimApks
+            slim = container.settings.value.slimApks,
+            guardDialogs = container.settings.value.onlyOwnPopups,
+            ownPackage = container.settings.value.ownPackages
         )
     }
 

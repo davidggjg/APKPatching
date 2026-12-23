@@ -41,5 +41,6 @@ adb shell settings put global verifier_verify_adb_installs 0
 adb shell settings put global package_verifier_enable 0
 adb shell svc power stayon true
 adb install "$data/redreader.apk"
+adb install engine/build/foreign/foreign.apk # The tests of the engine leave it there
 
 ./gradlew :e2e:connectedReleaseAndroidTest -PdebugSigned --console=plain

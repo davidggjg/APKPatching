@@ -352,6 +352,10 @@
     <string name="what_changed">מה השתנה</string>
     <string name="when_to_show">מתי יופיע</string>
     <string name="where_to_show">איפה יופיע</string>
+    <string name="own_popups">רק הדיאלוגים שלך</string>
+    <string name="own_popups_text">דיאלוגים שפאצ\'ים מקפיצים מעצמם לא יופיעו. מה שנפתח בלחיצה שלך, כמו הגדרות של פאצ\', ממשיך לעבוד</string>
+    <string name="own_packages">שם חבילה שלנו</string>
+    <string name="own_packages_text">כשפאצ\' מחליף את שם החבילה, היא מקבלת שם של Patchwork ולא של יוצר הפאצ\'. החתימה תמיד שלך</string>
     <plurals name="patches" tools:ignore="ImpliedQuantity">
         <item quantity="one">פאצ\' אחד</item>
         <item quantity="two">שני פאצ\'ים</item>

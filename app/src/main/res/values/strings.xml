@@ -353,6 +353,10 @@
     <string name="what_changed">What was changed</string>
     <string name="when_to_show">When it shows</string>
     <string name="where_to_show">Where it shows</string>
+    <string name="own_popups">Only your own popups</string>
+    <string name="own_popups_text">Dialogs that patches open by themselves stay out. What you open with a tap, such as the settings of a patch, still works</string>
+    <string name="own_packages">Our package name</string>
+    <string name="own_packages_text">When a patch renames the package, it gets a name of Patchwork instead of the one of its maker. The signature is always yours</string>
     <plurals name="patches">
         <item quantity="one">%d patch</item>
         <item quantity="other">%d patches</item>

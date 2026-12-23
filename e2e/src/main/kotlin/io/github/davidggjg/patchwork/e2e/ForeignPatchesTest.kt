@@ -1,0 +1,52 @@
+package io.github.davidggjg.patchwork.e2e
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.regex.Pattern
+
+/** What ForeignPatchesTest of the engine patches and names: RedReader with our popup and a patch that nags. */
+private const val PATCHED = "patchwork.org.quantumbadger.redreader"
+
+@RunWith(AndroidJUnit4::class)
+class ForeignPatchesTest {
+    private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val folder = File(
+        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+            ?: InstrumentationRegistry.getInstrumentation().context.getExternalFilesDir(null)!!.path
+    ).apply { mkdirs() }
+
+    @Test
+    fun onlyOurPopupOpens() = try {
+        device.wakeUp()
+        val launcher = InstrumentationRegistry.getInstrumentation().context.packageManager.getLaunchIntentForPackage(PATCHED)
+        assertNotNull("The app is not installed under our name", launcher)
+        device.executeShellCommand("am start -W -n ${launcher!!.component!!.flattenToString()}")
+
+        assertNotNull("Our own popup did not open", device.wait(Until.findObject(By.text("The only one to open")), 30_000))
+        assertNull("A patch opened a dialog", device.wait(Until.findObject(By.text(Pattern.compile("Nag .*"))), 4000))
+        picture("foreign-popup")
+        device.findObject(By.text("Fine")).click()
+        assertNull("A patch opened a dialog afterwards", device.wait(Until.findObject(By.text(Pattern.compile("Nag .*"))), 4000))
+        picture("foreign-quiet")
+
+        // What the user asks for still opens, even if it takes a moment
+        device.wait(Until.findObject(By.text(Pattern.compile("(?i)patch settings"))), 5000).click()
+        assertNotNull("The settings of the patch are dead", device.wait(Until.findObject(By.text("Choice in the settings")), 10_000))
+        picture("foreign-settings")
+    } catch (e: Throwable) {
+        picture("foreign-failure")
+        throw e
+    }
+
+    private fun picture(name: String) {
+        device.takeScreenshot(File(folder, "$name.png"))
+    }
+}

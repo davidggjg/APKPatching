@@ -16,14 +16,20 @@ private const val ASSETS = "assets/patchwork"
 
 /** The patches of this project itself. They fit every app and need no source. */
 internal object BuiltInPatches {
+    /** The code that runs inside the app. Whoever depends on it, it is merged once. */
+    val hook: Patch = patch(description = "The code of Patchwork") {
+        extendWith(Supplier {
+            checkNotNull(BuiltInPatches::class.java.classLoader.getResourceAsStream(HOOK_DEX)) { "The hook is missing" }
+        })
+        execute { }
+    }
+
     /**
      * Puts [pack] into the app: its code, a provider that starts it, and the popups with their images
      * as assets. No code of the app is touched, which is why this works on any app and any version.
      */
     fun popups(pack: PopupPack): Patch = patch(name = "Patchwork popups", description = "Shows your own popups") {
-        extendWith(Supplier {
-            checkNotNull(BuiltInPatches::class.java.classLoader.getResourceAsStream(HOOK_DEX)) { "The hook is missing" }
-        })
+        dependsOn(hook)
 
         execute {
             val packed = pack.copy(popups = pack.popups.map { popup ->

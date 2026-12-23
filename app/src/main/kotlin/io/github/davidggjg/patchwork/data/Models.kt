@@ -18,6 +18,10 @@ data class Settings(
     val wallpaperColors: Boolean = false,
     /** Leaves out native code and split modules of other devices. */
     val slimApks: Boolean = true,
+    /** Keeps dialogs that patches open by themselves from showing, so the only popups are the user's. */
+    val onlyOwnPopups: Boolean = true,
+    /** Gives an app a name of ours where a patch would give it the package name of its maker. */
+    val ownPackages: Boolean = true,
     /** Keeps the original APKs, so patching again needs no download. */
     val keepOriginals: Boolean = true,
     /** Heap of the engine process in MB, 0 to choose by the memory of the device. */
