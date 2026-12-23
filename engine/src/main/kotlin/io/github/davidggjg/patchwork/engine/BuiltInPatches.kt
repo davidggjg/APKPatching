@@ -57,32 +57,4 @@ internal object BuiltInPatches {
             }
         }
     }
-
-    /** Names the app [label] in the launcher. */
-    fun label(label: String): Patch = patch(name = "Patchwork label", description = "Renames the app") {
-        execute {
-            document("AndroidManifest.xml").use { manifest ->
-                val application = manifest.getElementsByTagName("application").item(0) as Element
-                val old = application.getAttribute("android:label")
-                application.setAttribute("android:label", label)
-                // A launcher entry that names itself after the app follows it
-                listOf("activity", "activity-alias").forEach { tag ->
-                    val nodes = manifest.getElementsByTagName(tag)
-                    for (i in 0 until nodes.length) {
-                        val entry = nodes.item(i) as Element
-                        if (entry.hasAttribute("android:label") && entry.isLauncher() || entry.getAttribute("android:label") == old && old.isNotEmpty()) {
-                            entry.setAttribute("android:label", label)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun Element.isLauncher(): Boolean {
-        val categories = getElementsByTagName("category")
-        return (0 until categories.length).any {
-            (categories.item(it) as Element).getAttribute("android:name") == "android.intent.category.LAUNCHER"
-        }
-    }
 }

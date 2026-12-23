@@ -5,6 +5,7 @@ package io.github.davidggjg.patchwork.ui
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -25,11 +26,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Star
@@ -67,6 +70,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -75,6 +80,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import io.github.davidggjg.patchwork.R
 import io.github.davidggjg.patchwork.apk.ApkFile
 import io.github.davidggjg.patchwork.apk.InstalledApp
@@ -83,7 +89,9 @@ import io.github.davidggjg.patchwork.data.AppSetup
 import io.github.davidggjg.patchwork.data.CatalogSource
 import io.github.davidggjg.patchwork.data.PlannedPatch
 import io.github.davidggjg.patchwork.data.PlannedSource
+import io.github.davidggjg.patchwork.engine.IconChoice
 import io.github.davidggjg.patchwork.run.RunPlan
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -339,6 +347,8 @@ private fun Overview(
             }
         }
         item("input") { InputCard(input, plan, get) }
+        // Ours has another signature than what is there, and Android updates an app only with its own
+        if (device != null && !device.second) item("place") { PlaceCard(packageName, setup) }
 
         val best = suggestions.firstOrNull { it.isBest }
         if (best != null) item("best") {
@@ -404,8 +414,11 @@ private fun Overview(
             }
         }
 
+        item("icon") {
+            SectionTitle(stringResource(R.string.icon_and_name))
+            IconCard(packageName, name, icon, plan, setup)
+        }
         item("label") {
-            SectionTitle(stringResource(R.string.app_label))
             // The text lives here while it is typed, as the store answers a moment later
             var label by remember(packageName) { mutableStateOf(setup.label) }
             Field(label, {
@@ -419,6 +432,76 @@ private fun Overview(
         AddSourceDialog(suggestion.source, { adding = null }) {
             scope.launch { add(suggestion) }
         }
+    }
+}
+
+/** Whether the app that is there stays, now that a patched one cannot go over it. */
+@Composable
+private fun PlaceCard(packageName: String, setup: AppSetup) = Patch {
+    val container = LocalUi.current.container
+    Text(stringResource(R.string.place_title), style = MaterialTheme.typography.titleMedium)
+    Spacer(Modifier.height(10.dp))
+    Choice(listOf(true, false), setup.keepInstalled, { if (it) R.string.place_next else R.string.place_instead }) { keep ->
+        container.editSetup(packageName) { it.copy(keepInstalled = keep) }
+    }
+    Text(
+        stringResource(if (setup.keepInstalled) R.string.place_next_text else R.string.place_instead_text), Modifier.padding(top = 8.dp),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+@Composable
+private fun IconCard(packageName: String, name: String, icon: String?, plan: AppPlan, setup: AppSetup) = Patch {
+    val ui = LocalUi.current
+    val container = ui.container
+    val scope = rememberCoroutineScope()
+    val choice = plan.iconFor(setup)
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val file = container.backups.keepIcon(uri, packageName)
+                container.editSetup(packageName) { it.copy(icon = IconChoice.CUSTOM, iconFile = file) }
+            } catch (e: java.io.IOException) {
+                ui.say(e.message ?: e.toString())
+            }
+        }
+    }
+    fun choosePicture() = pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        when (choice) {
+            // As a launcher would cut it
+            IconChoice.CUSTOM -> AsyncImage(File(setup.iconFile), null, Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).scale(1.5f))
+            IconChoice.ORIGINAL -> AppIcon(packageName, name, icon, 56.dp)
+            IconChoice.PATCHES -> Icon(Icons.Rounded.Extension, null, Modifier.size(56.dp).padding(10.dp), tint = MaterialTheme.colorScheme.secondary)
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(
+            stringResource(
+                when (choice) {
+                    IconChoice.ORIGINAL -> R.string.icon_original_text
+                    IconChoice.CUSTOM -> R.string.icon_custom_text
+                    IconChoice.PATCHES -> R.string.icon_patches_text
+                }
+            ),
+            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    Spacer(Modifier.height(12.dp))
+    Choice(IconChoice.entries, choice, {
+        when (it) {
+            IconChoice.ORIGINAL -> R.string.icon_original
+            IconChoice.CUSTOM -> R.string.icon_custom
+            IconChoice.PATCHES -> R.string.icon_patches
+        }
+    }) { wanted ->
+        if (wanted == IconChoice.CUSTOM && setup.iconFile.isEmpty()) choosePicture()
+        else container.editSetup(packageName) { it.copy(icon = wanted) }
+    }
+    if (choice == IconChoice.CUSTOM) TextButton({ choosePicture() }) {
+        Icon(Icons.Rounded.Image, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.change_image))
     }
 }
 

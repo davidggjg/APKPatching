@@ -10,6 +10,7 @@ import io.github.davidggjg.patchwork.data.RankedSource
 import io.github.davidggjg.patchwork.data.Source
 import io.github.davidggjg.patchwork.engine.AppSupport
 import io.github.davidggjg.patchwork.engine.BundleInfo
+import io.github.davidggjg.patchwork.engine.IconChoice
 import io.github.davidggjg.patchwork.engine.PatchInfo
 import io.github.davidggjg.patchwork.engine.VersionSupport
 import io.github.davidggjg.patchwork.net.SourceAddress
@@ -51,6 +52,17 @@ class PlannerTest {
         val setup = AppSetup(sources = setOf("one", "two"), patches = mapOf("one" to mapOf("a" to false), "two" to mapOf("off" to true)))
         val plan = plan(setup, source("one", patch("a"), patch("b")), source("two", patch("off", enabled = false)))
         assertEquals(setOf("b", "off"), plan.selected.mapTo(HashSet()) { it.info.name })
+    }
+
+    @Test
+    fun `the icon stays the original one unless a patch was picked to change it`() {
+        val source = source("one", patch("Custom branding"), patch("Custom launcher icon", enabled = false))
+        val untouched = AppSetup()
+        assertEquals(IconChoice.ORIGINAL, plan(untouched, source).iconFor(untouched))
+        val picked = AppSetup(patches = mapOf("one" to mapOf("Custom launcher icon" to true)))
+        assertEquals(IconChoice.PATCHES, plan(picked, source).iconFor(picked))
+        val decided = picked.copy(icon = IconChoice.ORIGINAL)
+        assertEquals(IconChoice.ORIGINAL, plan(decided, source).iconFor(decided))
     }
 
     @Test

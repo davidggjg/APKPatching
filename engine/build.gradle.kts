@@ -43,6 +43,7 @@ dependencies {
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.junit)
+    testImplementation(libs.arsclib)
 }
 
 /** Turns a library into the one dex file that is merged into an app. */

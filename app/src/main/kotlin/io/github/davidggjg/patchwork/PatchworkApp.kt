@@ -27,6 +27,7 @@ import io.github.davidggjg.patchwork.data.SourceRepository
 import io.github.davidggjg.patchwork.engine.KeystoreRef
 import io.github.davidggjg.patchwork.engine.Keystores
 import io.github.davidggjg.patchwork.engine.Popup
+import io.github.davidggjg.patchwork.engine.ownPackageOf
 import io.github.davidggjg.patchwork.net.ApkDownloads
 import io.github.davidggjg.patchwork.net.Http
 import io.github.davidggjg.patchwork.net.SelfUpdate
@@ -63,6 +64,9 @@ class PatchworkApp : Application(), ImageLoaderFactory {
         if (Build.VERSION.SDK_INT >= 28) getProcessName()
         else FileInputStream("/proc/${Process.myPid()}/cmdline").use { it.readBytes().decodeToString().trimEnd('\u0000') }
 }
+
+/** @param ownName The name of ours that is free, or that an earlier patched version has. */
+data class Place(val separate: Boolean, val ownName: String)
 
 /** Everything that lives as long as the app does. */
 class Container(private val context: Context) {
@@ -121,6 +125,18 @@ class Container(private val context: Context) {
 
     /** Whether [app] was signed here, so it is a patched one already. */
     fun isPatched(app: InstalledApp): Boolean = ownCertificate()?.let { it in app.certificates } == true
+
+    /**
+     * Where a patched [packageName] goes. Every patched app has our signature, and Android updates an app
+     * only with the signature it has. So what was installed from elsewhere stays, and the patched app goes
+     * next to it under a name of ours, where every later version updates it.
+     */
+    fun placeFor(packageName: String, setup: AppSetup): Place {
+        val name = generateSequence(1) { it + 1 }.map { ownPackageOf(packageName, it) }
+            .first { apks.installed(it)?.let(::isPatched) != false }
+        val foreign = apks.installed(packageName)?.let(::isPatched) == false
+        return Place(separate = setup.keepInstalled && (foreign || apks.installed(name) != null), ownName = name)
+    }
 
     /** Null as long as nothing was signed yet. */
     fun ownCertificate(): String? =

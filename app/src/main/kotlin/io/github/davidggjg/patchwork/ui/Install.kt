@@ -4,6 +4,10 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,15 +116,25 @@ fun rememberApkActions(): ApkActions {
     val scope = rememberCoroutineScope()
     val actions = remember { ApkActions(ui, context, scope) }
     actions.conflict?.let { entry ->
-        Confirm(
-            title = stringResource(R.string.replace_title, entry.appName),
-            text = stringResource(R.string.replace_text),
-            confirm = stringResource(R.string.replace), dangerous = true,
-            onDismiss = { actions.conflict = null }
-        ) { actions.install(entry, replacing = true) }
+        ConflictDialog(entry, { actions.conflict = null }, { actions.install(entry, replacing = true) }) {
+            // Once more, under a name that leaves the other app alone
+            ui.container.editSetup(entry.packageName) { it.copy(keepInstalled = true) }
+            ui.openApp(entry.packageName)
+        }
     }
     return actions
 }
+
+@Composable
+private fun ConflictDialog(entry: HistoryEntry, onDismiss: () -> Unit, onReplace: () -> Unit, onSeparate: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.replace_title, entry.appName)) },
+    text = { Text(stringResource(R.string.replace_text)) },
+    confirmButton = { TextButton({ onDismiss(); onSeparate() }) { Text(stringResource(R.string.place_next)) } },
+    dismissButton = {
+        TextButton({ onDismiss(); onReplace() }) { Text(stringResource(R.string.replace), color = MaterialTheme.colorScheme.error) }
+    }
+)
 
 @Composable
 fun rememberSaver(actions: ApkActions, entry: HistoryEntry): () -> Unit {

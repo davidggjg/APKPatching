@@ -7,17 +7,25 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.davidggjg.patchwork.apk.ApkFile
+import io.github.davidggjg.patchwork.data.AppSetup
 import io.github.davidggjg.patchwork.data.HistoryEntry
+import io.github.davidggjg.patchwork.data.IconMaker
 import io.github.davidggjg.patchwork.data.RunResult
 import io.github.davidggjg.patchwork.data.SavedPopup
 import io.github.davidggjg.patchwork.data.Source
@@ -27,6 +35,7 @@ import io.github.davidggjg.patchwork.data.UsedSource
 import io.github.davidggjg.patchwork.engine.AppSupport
 import io.github.davidggjg.patchwork.engine.BundleInfo
 import io.github.davidggjg.patchwork.engine.Frequency
+import io.github.davidggjg.patchwork.engine.IconChoice
 import io.github.davidggjg.patchwork.engine.OptionInfo
 import io.github.davidggjg.patchwork.engine.OptionKind
 import io.github.davidggjg.patchwork.engine.PatchInfo
@@ -41,6 +50,9 @@ import io.github.davidggjg.patchwork.run.RunPlan
 import io.github.davidggjg.patchwork.run.RunState
 import io.github.davidggjg.patchwork.ui.PatchworkTheme
 import io.github.davidggjg.patchwork.ui.PatchworkUi
+import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -52,9 +64,6 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 private const val YOUTUBE = "com.google.android.youtube"
 
@@ -191,6 +200,11 @@ class ScreensTest {
         open()
         go("app/$YOUTUBE")
         picture("app")
+        // It is there from the store, so the patched one goes next to it without being asked to
+        compose.onNodeWithText("התקנה לצידה").assertExists()
+        assertEquals(Place(separate = true, ownName = "patchwork.$YOUTUBE"), container.placeFor(YOUTUBE, container.setup(YOUTUBE)))
+        assertEquals(false, container.placeFor(YOUTUBE, AppSetup(keepInstalled = false)).separate)
+        assertEquals(false, container.placeFor("not.installed", AppSetup()).separate)
         assertEquals("21.35.448", container.plan(YOUTUBE).recommendedVersion)
         assertEquals(5, container.plan(YOUTUBE).selected.size)
 
@@ -198,6 +212,34 @@ class ScreensTest {
         settle()
         picture("app-patches")
         compose.onNodeWithText("Hide ads").assertExists()
+    }
+
+    @Test
+    fun icon() {
+        open()
+        go("app/$YOUTUBE")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("תמונה שלי"))
+        settle()
+        assertEquals(IconChoice.ORIGINAL, container.plan(YOUTUBE).iconFor(container.setup(YOUTUBE)))
+
+        // A blue square with a white dot, as a photo without a transparent edge
+        val picked = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(0xFF1565C0.toInt())
+            Canvas(this).drawCircle(150f, 100f, 60f, Paint().apply { color = 0xFFFFFFFF.toInt() })
+        }
+        val made = IconMaker.iconFrom(picked)
+        assertEquals(432, made.width)
+        assertEquals(0xFF1565C0.toInt(), made.getPixel(2, 2))
+        assertEquals(0xFFFFFFFF.toInt(), made.getPixel(216, 216))
+        // One with a transparent edge is not cut
+        picked.setPixel(0, 0, 0)
+        assertEquals(0xFFFFFFFF.toInt(), IconMaker.iconFrom(picked).getPixel(2, 2))
+
+        val file = File(context.filesDir, "icon.png")
+        file.outputStream().use { made.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        container.editSetup(YOUTUBE) { it.copy(icon = IconChoice.CUSTOM, iconFile = file.path) }
+        settle()
+        picture("app-icon")
     }
 
     @Test

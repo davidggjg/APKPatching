@@ -16,6 +16,7 @@ import io.github.davidggjg.patchwork.data.UsedSource
 import io.github.davidggjg.patchwork.engine.BundleSelection
 import io.github.davidggjg.patchwork.engine.DeviceRef
 import io.github.davidggjg.patchwork.engine.EngineEvent
+import io.github.davidggjg.patchwork.engine.IconChoice
 import io.github.davidggjg.patchwork.engine.PatchRequest
 import io.github.davidggjg.patchwork.engine.PatchworkJson
 import io.github.davidggjg.patchwork.engine.Popup
@@ -54,7 +55,9 @@ data class RunPlan(
         })
     )
 
-    val isEmpty get() = sources.isEmpty() && popups.isEmpty() && setup.label.isBlank()
+    val icon get() = plan.iconFor(setup)
+
+    val isEmpty get() = sources.isEmpty() && popups.isEmpty() && setup.label.isBlank() && icon != IconChoice.CUSTOM
 }
 
 data class RunState(
@@ -150,6 +153,7 @@ class PatchRunner(private val context: Context, private val container: Container
 
     private fun requestFor(plan: RunPlan, output: File): PatchRequest {
         val configuration = context.resources.configuration
+        val place = container.placeFor(plan.apk.packageName, plan.setup)
         return PatchRequest(
             inputFile = plan.apk.path,
             outputFile = output.path,
@@ -171,7 +175,11 @@ class PatchRunner(private val context: Context, private val container: Container
             ),
             slim = container.settings.value.slimApks,
             guardDialogs = container.settings.value.onlyOwnPopups,
-            ownPackage = container.settings.value.ownPackages
+            ownPackage = container.settings.value.ownPackages,
+            ownName = place.ownName,
+            separate = place.separate,
+            icon = plan.icon,
+            iconFile = plan.setup.iconFile.takeIf { plan.icon == IconChoice.CUSTOM }
         )
     }
 

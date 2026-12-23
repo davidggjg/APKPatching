@@ -27,6 +27,7 @@ roborazzi = "1.82.0"
 [libraries]
 morphe-patcher = { module = "io.github.morpheapp:morphe-patcher", version.ref = "morphe-patcher" }
 smali-dexlib2 = { module = "com.github.MorpheApp.smali:smali-dexlib2", version.ref = "smali" }
+arsclib = "com.github.MorpheApp:ARSCLib:07bc67108b"
 r8 = { module = "com.android.tools:r8", version.ref = "r8" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }

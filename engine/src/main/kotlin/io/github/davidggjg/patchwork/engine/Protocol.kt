@@ -31,8 +31,26 @@ data class PatchRequest(
     /** Keeps dialogs that the code of patches opens by itself from showing. */
     val guardDialogs: Boolean = true,
     /** Gives an app whose package a patch renamed a name of ours. */
-    val ownPackage: Boolean = true
+    val ownPackage: Boolean = true,
+    /** The name of ours. Another one is given when an app that cannot be updated already has it. */
+    val ownName: String = ownPackageOf(packageName),
+    /** Gives the app a name of ours whatever the patches do, so that it installs next to the original. */
+    val separate: Boolean = false,
+    val icon: IconChoice = IconChoice.ORIGINAL,
+    /** The picture for [IconChoice.CUSTOM]: a square PNG that fills an adaptive icon, margins included. */
+    val iconFile: String? = null
 )
+
+/** Whose icon, and with it whose name, a patched app shows in the launcher. */
+@Serializable
+enum class IconChoice {
+    /** The one the app came with. */
+    @SerialName("original") ORIGINAL,
+    @SerialName("custom") CUSTOM,
+
+    /** Whatever the patches make of it. */
+    @SerialName("patches") PATCHES
+}
 
 @Serializable
 data class BundleSelection(

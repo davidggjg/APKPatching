@@ -13,6 +13,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -23,12 +24,16 @@ import java.util.regex.Pattern
 private const val APP = "io.github.davidggjg.patchwork"
 private const val TARGET = "org.quantumbadger.redreader"
 
+// The first name of ours is taken: run-on-emulator.sh installs an app that has it, signed by another key
+private const val PATCHED = "patchwork2.$TARGET"
+
 // One version of it, so what somebody else releases next cannot fail this
 private const val SOURCE = "https://github.com/hxreborn/morphe-patches/releases/download/v1.110.0/patches-1.110.0.mpp"
 
 /**
  * The whole way a user goes, on a real Android: write a popup, add a source, patch an installed app,
- * replace it, see the popup in it, and then patch it again and update it without removing it.
+ * install it next to the original, see the popup in it, and then patch it again and update it. Nothing
+ * that was installed is removed or changed along the way.
  *
  * Expects RedReader to be installed (tools/fetch-test-data.sh has it) and the device to speak English.
  */
@@ -90,18 +95,18 @@ class JourneyTest {
         run("patching")
         picture("done")
 
-        // The first time, the original has to make way
+        // The original has another signature, and stays where it is
         tap("Install")
-        tap("Remove and install")
-        tapInstaller("(?i)ok|uninstall", "the question whether to uninstall")
         tapInstaller("(?i)install", "the question whether to install")
         find(By.text("Open").pkg(APP), "the installed app", 120_000)
-        assertNotEquals("Still signed by its maker", original, certificate(TARGET))
-        val own = certificate(TARGET)
+        assertEquals("The original was touched", original, certificate(TARGET))
+        val own = certificate(PATCHED)
+        assertNotNull("Not installed under a name of ours", own)
+        assertNotEquals("Still signed by its maker", original, own)
         picture("installed")
 
         tap("Open")
-        find(By.text("This version was prepared for you. Enjoy!").pkg(TARGET), "the popup in the patched app", 60_000)
+        find(By.text("This version was prepared for you. Enjoy!").pkg(PATCHED), "the popup in the patched app", 60_000)
         picture("popup-in-app")
         tap("Let's start")
 
@@ -116,7 +121,8 @@ class JourneyTest {
         tap("Install")
         findOrNull(installer("(?i)install|update"), 15_000)?.click() // Android 12 and later do not even ask
         find(By.text("Open").pkg(APP), "the updated app", 120_000)
-        assertEquals("The signature changed", own, certificate(TARGET))
+        assertEquals("The signature changed", own, certificate(PATCHED))
+        assertEquals("The original was touched", original, certificate(TARGET))
 
         device.executeShellCommand("am start -W -n $APP/.MainActivity --es route home")
         tap("History")

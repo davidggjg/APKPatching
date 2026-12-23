@@ -1,6 +1,7 @@
 package io.github.davidggjg.patchwork.data
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import io.github.davidggjg.patchwork.Container
 import io.github.davidggjg.patchwork.engine.Keystores
@@ -63,17 +64,21 @@ class BackupManager(private val context: Context, private val container: Contain
         container.settings.update { backup.settings.copy(onboarded = true, keyBackedUp = true) }
         // The bundles are not part of a backup and are downloaded again
         container.sourceStore.update { backup.sources.map { it.copy(version = null) } }
-        container.setups.update { backup.setups }
+        container.setups.update {
+            backup.setups.mapValues { (_, setup) -> setup.copy(iconFile = here(setup.iconFile)) }
+        }
         container.popups.update {
             backup.popups.copy(popups = backup.popups.popups.map { saved ->
-                val image = saved.popup.image.takeIf { it.isNotEmpty() }?.let { File(images, it.substringAfterLast('/')).path }
-                saved.copy(popup = saved.popup.copy(image = image.orEmpty()))
+                saved.copy(popup = saved.popup.copy(image = here(saved.popup.image)))
             })
         }
         container.history.update { backup.history }
         container.sources.refresh(onlyMissing = true)
         Unit
     }
+
+    /** Where an image is on this device that was at [path] on the one the backup is from. */
+    private fun here(path: String) = if (path.isEmpty()) "" else File(images, path.substringAfterLast('/')).path
 
     suspend fun exportKey(target: Uri, password: String) = withContext(Dispatchers.IO) {
         Keystores.ensure(container.keystore)
@@ -101,6 +106,16 @@ class BackupManager(private val context: Context, private val container: Contain
         val input = context.contentResolver.openInputStream(source) ?: throw IOException("Cannot open the image")
         input.use { from -> file.outputStream().use { from.copyTo(it) } }
         images.listFiles()?.filter { it.name.startsWith("$id-") && it != file }?.forEach { it.delete() }
+        file.path
+    }
+
+    /** Turns a picked picture into the icon of [packageName] and keeps it with the other images. */
+    suspend fun keepIcon(source: Uri, packageName: String): String = withContext(Dispatchers.IO) {
+        images.mkdirs()
+        val file = File(images, "icon-$packageName-${System.currentTimeMillis()}.png")
+        val picture = IconMaker.read(context, source)
+        file.outputStream().use { IconMaker.iconFrom(picture).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        images.listFiles()?.filter { it.name.startsWith("icon-$packageName-") && it != file }?.forEach { it.delete() }
         file.path
     }
 

@@ -1,5 +1,6 @@
 package io.github.davidggjg.patchwork.data
 
+import io.github.davidggjg.patchwork.engine.IconChoice
 import io.github.davidggjg.patchwork.engine.BundleInfo
 import io.github.davidggjg.patchwork.engine.Popup
 import kotlinx.serialization.Serializable
@@ -85,7 +86,16 @@ data class AppSetup(
     /** By source, patch and option. */
     val options: Map<String, Map<String, Map<String, JsonElement>>> = emptyMap(),
     val popups: Set<String> = emptySet(),
-    val label: String = ""
+    val label: String = "",
+    /** Whose icon the app shows, or null for the original unless a patch was picked to change it. */
+    val icon: IconChoice? = null,
+    /** The picture of the user, already in the shape of an icon. */
+    val iconFile: String = "",
+    /**
+     * Whether an app that is there with the signature of someone else stays, and the patched one goes
+     * next to it. False replaces it, which takes removing it first.
+     */
+    val keepInstalled: Boolean = true
 )
 
 @Serializable

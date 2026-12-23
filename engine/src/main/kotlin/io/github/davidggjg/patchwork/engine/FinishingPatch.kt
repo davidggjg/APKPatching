@@ -57,16 +57,20 @@ private val LISTENERS = setOf(
  * @param apk What the patches started from.
  * @param chosenNames Values the user gave to options. A package that is called so was named by the user.
  */
-internal fun finishingPatch(apk: File, packageName: String, guardDialogs: Boolean, ownPackage: Boolean, chosenNames: Set<String>): Patch =
+internal fun finishingPatch(apk: File, request: PatchRequest, guardDialogs: Boolean, chosenNames: Set<String>, identity: Identity): Patch =
     patch(name = " Patchwork finish", description = "Keeps patches from putting their own mark on the app") {
-        if (guardDialogs) dependsOn(BuiltInPatches.hook)
+        if (guardDialogs || request.separate) dependsOn(BuiltInPatches.hook)
         val original = HashSet<String>()
 
-        execute { if (guardDialogs) classDefForEach { original += it.type } }
+        execute {
+            if (guardDialogs) classDefForEach { original += it.type }
+            identity.remember()
+        }
 
         finalize {
             if (guardDialogs) guardDialogs(original, apk)
-            if (ownPackage) takePackage(packageName, chosenNames)
+            identity.apply()
+            if (request.ownPackage || request.separate) takePackage(request, chosenNames)
         }
     }
 
@@ -146,49 +150,4 @@ private fun isA(type: String, base: String): Boolean {
         current = classDefByOrNull(current)?.superclass
     }
     return false
-}
-
-// The package
-
-/** The name of an app that patches gave another package, so that it can sit next to the original. */
-internal fun ownPackageOf(packageName: String) = "patchwork.$packageName"
-
-private fun takePackage(packageName: String, chosenNames: Set<String>) {
-    val theirs = document("AndroidManifest.xml").use { it.documentElement.getAttribute("package") }
-    if (theirs == packageName || theirs in chosenNames) return
-    val ours = ownPackageOf(packageName)
-    val rename = Renaming(theirs, ours, packageName) { classDefByOrNull("L${it.replace('.', '/')};") != null }
-
-    val files = listOf("AndroidManifest.xml", "res/values/strings.xml") + listDecodableFiles("res/xml")
-    for (file in files.distinct()) document(file).use { rename(it.documentElement) }
-    replaceStrings(listOf(string(theirs, StringComparisonType.CONTAINS))) { _, _, text -> rename(text) }
-    logger.info("The patches named the package $theirs, it is $ours now")
-}
-
-/** Replaces the package [theirs], and what is named after it, such as authorities and permissions. */
-internal class Renaming(
-    private val theirs: String, private val ours: String, private val original: String, private val isClass: (String) -> Boolean
-) {
-    // "app.other" is in neither "my.app.other" nor "app.others"
-    private val pattern = Regex("(?<![A-Za-z0-9_.])${Regex.escape(theirs)}(?![A-Za-z0-9])")
-
-    operator fun invoke(text: String): String {
-        if (theirs !in text || isClass(text)) return text
-        return pattern.replace(text) { match ->
-            // The name of the original may start with theirs
-            if (original.length > theirs.length && text.startsWith(original, match.range.first)) match.value else ours
-        }
-    }
-
-    operator fun invoke(node: Node) {
-        if (node is Element) for (i in 0 until node.attributes.length) {
-            val attribute = node.attributes.item(i)
-            val renamed = this(attribute.nodeValue)
-            if (renamed != attribute.nodeValue) attribute.nodeValue = renamed
-        } else if (node.nodeType == Node.TEXT_NODE) {
-            val renamed = this(node.nodeValue)
-            if (renamed != node.nodeValue) node.nodeValue = renamed
-        }
-        for (i in 0 until node.childNodes.length) this(node.childNodes.item(i))
-    }
 }

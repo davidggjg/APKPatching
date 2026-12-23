@@ -10,6 +10,7 @@ import app.morphe.patcher.apk.SplitArchive
 import app.morphe.patcher.apk.TargetDevice
 import app.morphe.patcher.patch.Patch
 import app.morphe.patcher.resource.CpuArchitecture
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.io.File
@@ -67,15 +68,25 @@ class Engine internal constructor(
             val missing = bundle.patches - patches.keys
             check(missing.isEmpty()) { "${bundle.sourceName} no longer has: ${missing.joinToString()}" }
             patches.filterKeys { it in bundle.patches }.map { (key, patch) ->
-                patch.applyOptions(bundle.options[key].orEmpty())
+                patch.applyOptions(bundle.options[key].orEmpty().withOriginalIcon(patch))
                 Chosen(key, bundle.sourceName, patch)
             }
         }
-        val builtIn = listOfNotNull(
-            request.appLabel?.takeIf { it.isNotBlank() }?.let(BuiltInPatches::label),
-            request.popups?.takeIf { it.popups.isNotEmpty() }?.let(BuiltInPatches::popups)
-        ).map { Chosen(it.name!!, null, it) }
-        return (fromBundles + extra.map { Chosen(it.name!!, null, it) } + builtIn).also { check(it.isNotEmpty()) { "Nothing was chosen to patch" } }
+        val builtIn = listOfNotNull(request.popups?.takeIf { it.popups.isNotEmpty() }?.let(BuiltInPatches::popups))
+        extra.forEach { it.applyOptions(emptyMap<String, JsonElement>().withOriginalIcon(it)) }
+        return (fromBundles + (extra + builtIn).map { Chosen(it.name!!, null, it) }).also {
+            check(it.isNotEmpty() || !request.appLabel.isNullOrBlank() || request.icon == IconChoice.CUSTOM || request.separate) { "Nothing was chosen to patch" }
+        }
+    }
+
+    /**
+     * Patches that bring icons of their own mostly offer the original one as well. Asking for it keeps
+     * them from switching to theirs while the app runs, which no change to the manifest could prevent.
+     */
+    private fun Map<String, JsonElement>.withOriginalIcon(patch: Patch): Map<String, JsonElement> {
+        if (request.icon == IconChoice.PATCHES) return this
+        val option = patch.options.values.firstOrNull { it.key in ICON_OPTIONS && it.values?.values?.contains(ORIGINAL_ICON) == true }
+        return if (option == null || option.key in this) this else this + (option.key to JsonPrimitive(ORIGINAL_ICON))
     }
 
     private fun prepareInput(input: File): Pair<File, Map<String, File>> {
@@ -105,7 +116,7 @@ class Engine internal constructor(
         )
         return Patcher(config).use { patcher ->
             stage(Stage.PATCH)
-            patcher += chosen.mapTo(LinkedHashSet()) { it.patch }.apply { finishing(apk)?.let(::add) }
+            patcher += chosen.mapTo(LinkedHashSet()) { it.patch }.apply { add(finishing(apk)) }
             var done = 0
             patcher().collect { result ->
                 val patch = byPatch[result.patch]
@@ -120,12 +131,13 @@ class Engine internal constructor(
         }
     }
 
-    /** Our own patches leave nothing to be put right. */
-    private fun finishing(apk: File): Patch? {
-        if (request.bundles.isEmpty() && extra.isEmpty() || !request.guardDialogs && !request.ownPackage) return null
+    private fun finishing(apk: File): Patch {
+        // Our own patches open no dialogs that would have to ask
+        val foreign = request.bundles.isNotEmpty() || extra.isNotEmpty()
         val chosenNames = request.bundles.flatMap { it.options.values }.flatMap { it.values }
             .mapNotNullTo(HashSet()) { (it as? JsonPrimitive)?.contentOrNull }
-        return finishingPatch(apk, request.packageName, request.guardDialogs, request.ownPackage, chosenNames)
+        val identity = Identity(request.icon, request.iconFile?.let(::File), request.appLabel?.trim()?.ifEmpty { null })
+        return finishingPatch(apk, request, foreign && request.guardDialogs, chosenNames, identity)
     }
 
     /** The best of the device's architectures the APK has code for, or none when it has none to choose from. */
@@ -140,6 +152,8 @@ class Engine internal constructor(
     }
 
     private companion object {
+        val ICON_OPTIONS = setOf("appIcon", "app_icon")
+        const val ORIGINAL_ICON = "original"
         val BUILD_TASKS = setOf(PatcherTask.COMPILING_DEX, PatcherTask.COMPILING_RESOURCES, PatcherTask.WRITING_APK)
     }
 }

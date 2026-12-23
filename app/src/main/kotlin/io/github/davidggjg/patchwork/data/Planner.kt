@@ -1,6 +1,7 @@
 package io.github.davidggjg.patchwork.data
 
 import io.github.davidggjg.patchwork.engine.BundleInspector
+import io.github.davidggjg.patchwork.engine.IconChoice
 import io.github.davidggjg.patchwork.engine.PatchInfo
 import io.github.davidggjg.patchwork.engine.VersionSupport
 
@@ -48,8 +49,18 @@ data class AppPlan(
     val selected get() = sources.filter { it.active }.flatMap { source -> source.patches.filter { it.selected } }
     val recommendedVersion get() = versions.firstOrNull()?.version
 
+    /** A patch that is off until someone wants it, and is about the icon or the name, was picked for just that. */
+    fun iconFor(setup: AppSetup): IconChoice = when {
+        setup.icon == IconChoice.CUSTOM && setup.iconFile.isEmpty() -> IconChoice.ORIGINAL
+        setup.icon != null -> setup.icon
+        selected.any { !it.info.enabled && LOOKS.containsMatchIn(it.info.name) } -> IconChoice.PATCHES
+        else -> IconChoice.ORIGINAL
+    }
+
     fun supports(version: String) = versions.isEmpty() || versions.any { it.version == version && it.isFull }
 }
+
+private val LOOKS = Regex("(app|launcher|custom) icon|branding|app name", RegexOption.IGNORE_CASE)
 
 object Planner {
     /** @param sdk The Android version of the device, which some versions of an app are too new for. */

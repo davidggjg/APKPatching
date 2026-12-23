@@ -82,7 +82,7 @@ class EngineTest {
         assertHasPopups(apk, "ברוכים הבאים")
         assertEquals("הקורא שלי", ApkManifest.of(apk, true).label)
         assertEquals(setOf(Keystores.fingerprint(keystore)), Keystores.certificatesOf(apk, 36))
-        assertEquals(chosen.size + 2, events.filterIsInstance<EngineEvent.PatchFinished>().size)
+        assertEquals(chosen.size + 1, events.filterIsInstance<EngineEvent.PatchFinished>().size)
         assertEquals(Stage.entries, events.filterIsInstance<EngineEvent.StageStarted>().map { it.stage })
         println("Chosen: ${chosen.keys}; ${events.last()}; peak ${events.filterIsInstance<EngineEvent.Memory>().maxOf { it.usedMb }} MB")
     }
