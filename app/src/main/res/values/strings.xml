@@ -56,6 +56,7 @@
     <string name="built_on">Built on</string>
     <string name="button_text">Text on the button</string>
     <string name="buttons">Buttons</string>
+    <string name="by_code">Code</string>
     <string name="cancelable_text">With a tap next to it or the back gesture</string>
     <string name="cancelable">Can be closed from outside</string>
     <string name="cancel">Cancel</string>
@@ -72,8 +73,17 @@
     <string name="chosen">Chosen</string>
     <string name="clear">Clear</string>
     <string name="closing">Closing</string>
+    <string name="code_back_text">If off, only the code closes it, with Popup.close()</string>
+    <string name="code_back">Close with the back button</string>
+    <string name="code_image">In the code it is called \"image\": &lt;img src=\"image\"&gt;</string>
+    <string name="code_request">This is a popup of an Android app, as one HTML page that covers the whole screen. Change it the way I ask below and answer with the full code only, in one block.\n\nRules:\n• Everything in one file: CSS and JavaScript inside, no libraries.\n• What is behind the popup is transparent.\n• The buttons may use: Popup.close() closes, Popup.open(\'https://…\') opens a link, Popup.copy(\'…\') copies, Popup.share(\'…\') shares, Popup.never() closes and never shows it again, Popup.exit() closes the app, Popup.dark() tells whether the phone is in dark mode.\n• There has to be a way to close it.\n• My picture, if I chose one, is at &lt;img src=\"image\"&gt;.\n\nWhat I want changed: (write here)\n\nThe code now:</string>
+    <string name="code_reset_confirm">Reset</string>
+    <string name="code_reset_text">The code here is replaced by that of the ready-made popup.</string>
+    <string name="code_reset">Back to the default code</string>
+    <string name="code_text">The whole popup is this code: sizes, colors, texts and buttons. Change it here, or copy it, have it improved elsewhere, and paste it back in place of what is here.</string>
     <string name="color_code">Color code</string>
     <string name="copied">Copied</string>
+    <string name="copy_for_chat">Copy for ChatGPT, with instructions</string>
     <string name="copy">Copy</string>
     <string name="countdown">Wait before it can be closed</string>
     <string name="create">Create</string>
@@ -171,6 +181,7 @@
     <string name="next">Next</string>
     <string name="no_app_found_text">If it is installed, popups and general patches can still go into it.</string>
     <string name="no_app_found">No such app in the catalog</string>
+    <string name="no_code">There is no code in what was copied</string>
     <string name="no_history_text">Every app you patch is listed here with everything that was changed in it.</string>
     <string name="no_history">Nothing here yet</string>
     <string name="no_limit">No limit</string>
@@ -213,6 +224,7 @@
     <string name="password_new_text">Choose a password for the file. Without it the file cannot be used, and it cannot be recovered.</string>
     <string name="password_short">At least 6 characters</string>
     <string name="password">Password</string>
+    <string name="paste">Paste</string>
     <string name="patch_again">Patch again with these choices</string>
     <string name="patch_anyway">Patch anyway</string>
     <string name="patch_failed_text">Usually it does not support this version yet, or clashes with another patch. The rest can go on without it.</string>
@@ -247,6 +259,7 @@
     <string name="prerelease">Early versions</string>
     <string name="preview">Preview</string>
     <string name="reading_file">Reading the file…</string>
+    <string name="ready_made">Ready-made</string>
     <string name="recommended">Recommended</string>
     <string name="releases_text">Downloads and what changed</string>
     <string name="releases">All versions</string>

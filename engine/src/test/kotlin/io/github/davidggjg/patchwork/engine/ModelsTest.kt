@@ -26,10 +26,33 @@ class ModelsTest {
     @Test
     fun `popups are written the way the hook reads them`() {
         val json = PatchworkJson.encodeToString(PopupPack.serializer(), PopupPack(listOf(
-            Popup("a", PopupType.SHEET, rules = PopupRules(Frequency.EVERY_N, days = listOf(6)), buttons = listOf(PopupButton("x", ButtonAction.NEVER)))
+            Popup("a", PopupType.SHEET, rules = PopupRules(Frequency.EVERY_N, days = listOf(6)), buttons = listOf(PopupButton("x", ButtonAction.NEVER)),
+                byCode = true, html = "<p>")
         )))
-        listOf("\"dialogs\"", "\"type\":\"sheet\"", "\"frequency\":\"every_n\"", "\"days\":[6]", "\"action\":\"never\"")
+        listOf("\"dialogs\"", "\"byCode\":true", "\"html\":\"<p>\"", "\"type\":\"sheet\"", "\"frequency\":\"every_n\"", "\"days\":[6]", "\"action\":\"never\"")
             .forEach { assertTrue(it in json, "$it is missing in $json") }
+    }
+
+    @Test
+    fun `a popup becomes a page that says and does the same`() {
+        val page = PopupCode.of(Popup(
+            "a", title = "שלום <b>", message = "שורה\nעוד", accent = "#B3362B", image = "x.png", cancelable = false,
+            buttons = listOf(PopupButton("קישור", ButtonAction.URL, "https://a.b/?q='x'&y=\"z\""), PopupButton("לא", ButtonAction.NEVER))
+        ))
+        listOf("<html dir=\"rtl\">", "--accent: #B3362B", "<h1>שלום &lt;b&gt;</h1>", "src=\"image\"", "Popup.never()",
+            "onclick=\"Popup.open('https://a.b/?q=\\'x\\'&amp;y=&quot;z&quot;'); Popup.close()\"").forEach { assertTrue(it in page, "$it is missing in $page") }
+        assertTrue("event.target" !in page, "It closes although it may not")
+        assertEquals(page.trim(), PopupCode.from(page))
+        java.io.File("build/popup-code.html").writeText(PopupCode.of(Popup("a", title = "ברוכים הבאים", message = "הגרסה הזו הוכנה במיוחד עבורכם.", buttons = listOf(PopupButton("מתחילים"), PopupButton("לא עכשיו")))))
+    }
+
+    @Test
+    fun `code is found in the answer of a chat`() {
+        val code = "<!DOCTYPE html>\n<html><body>x</body></html>"
+        assertEquals(code, PopupCode.from("Sure! Here it is:\n```html\n$code\n```\nEnjoy <b>it</b>"))
+        assertEquals(code, PopupCode.from("הנה הקוד:\n$code\nבהצלחה"))
+        assertEquals("<div>x</div>", PopupCode.from("<div>x</div>"))
+        assertEquals(null, PopupCode.from("I cannot do that, as 1 < 2"))
     }
 
     @Test

@@ -401,6 +401,10 @@ fun Context.openWeb(url: String) {
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
+/** What was copied last, as plain text. */
+fun Context.pastedText(): String? =
+    getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+
 fun Context.copyText(text: String) =
     getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Patchwork", text))
 

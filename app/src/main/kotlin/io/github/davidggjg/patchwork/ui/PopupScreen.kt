@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,22 +27,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -53,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,14 +72,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.davidggjg.patchwork.R
 import io.github.davidggjg.patchwork.data.SavedPopup
@@ -79,15 +94,16 @@ import io.github.davidggjg.patchwork.engine.Frequency
 import io.github.davidggjg.patchwork.engine.ImageStyle
 import io.github.davidggjg.patchwork.engine.Popup
 import io.github.davidggjg.patchwork.engine.PopupButton
+import io.github.davidggjg.patchwork.engine.PopupCode
 import io.github.davidggjg.patchwork.engine.PopupRules
 import io.github.davidggjg.patchwork.engine.PopupTheme
 import io.github.davidggjg.patchwork.engine.PopupType
-import kotlinx.coroutines.launch
 import java.io.File
 import java.text.DateFormatSymbols
 import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private val ACCENTS = listOf("#2B4373", "#B8741A", "#2A7561", "#B3362B", "#7A3E8E", "#0E7490", "#3F3F46", "#C2410C")
 
@@ -150,82 +166,89 @@ fun PopupScreen(id: String) {
             Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Choice(PopupType.entries, popup.type, { it.label() }) { edit { copy(type = it) } }
-
-            // What it says
-            Patch {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (popup.type != PopupType.TOAST) Field(popup.title, { edit { copy(title = it) } }, stringResource(R.string.popup_title))
-                    Field(
-                        popup.message, { edit { copy(message = it) } }, stringResource(R.string.popup_message),
-                        lines = if (popup.type == PopupType.TOAST) 1 else 4
-                    )
-                }
+            Choice(listOf(false, true), popup.byCode, { if (it) R.string.by_code else R.string.ready_made }) { coded ->
+                // The code starts out as what the popup looks like now, so there is something to change
+                edit { copy(byCode = coded, html = if (coded && html.isBlank()) PopupCode.of(this) else html) }
             }
+            if (popup.byCode) CodeEditor(popup, { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, ::edit)
+            else {
+                Choice(PopupType.entries, popup.type, { it.label() }) { edit { copy(type = it) } }
 
-            if (popup.type != PopupType.TOAST) {
-                SectionTitle(stringResource(R.string.look))
+                // What it says
                 Patch {
-                    Text(stringResource(R.string.accent), style = MaterialTheme.typography.titleSmall)
-                    Accents(popup) { edit { copy(accent = it) } }
-                    Spacer(Modifier.padding(top = 14.dp))
-                    Text(stringResource(R.string.image), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleSmall)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (popup.image.isNotEmpty()) {
-                            RemoteIcon(File(popup.image), "", 56.dp)
-                            Spacer(Modifier.width(12.dp))
-                        }
-                        TextButton({ pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                            Icon(Icons.Rounded.Image, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(if (popup.image.isEmpty()) R.string.add_image else R.string.change_image))
-                        }
-                        if (popup.image.isNotEmpty()) TextButton({ edit { copy(image = "") } }) { Text(stringResource(R.string.remove)) }
-                    }
-                    if (popup.image.isNotEmpty() && popup.type != PopupType.BANNER) Choice(ImageStyle.entries, popup.imageStyle, {
-                        if (it == ImageStyle.ICON) R.string.image_icon else R.string.image_cover
-                    }) { edit { copy(imageStyle = it) } }
-                    Spacer(Modifier.padding(top = 14.dp))
-                    Text(stringResource(R.string.theme), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleSmall)
-                    Choice(PopupTheme.entries, popup.theme, {
-                        when (it) {
-                            PopupTheme.AUTO -> R.string.theme_auto
-                            PopupTheme.LIGHT -> R.string.theme_light
-                            PopupTheme.DARK -> R.string.theme_dark
-                        }
-                    }) { edit { copy(theme = it) } }
-                    if (popup.type == PopupType.BANNER) Steps(
-                        stringResource(R.string.banner_duration), stringResource(R.string.seconds, popup.duration), popup.duration, 2..30
-                    ) { edit { copy(duration = it) } }
-                }
-            }
-
-            if (popup.type == PopupType.DIALOG || popup.type == PopupType.SHEET) {
-                SectionTitle(stringResource(R.string.buttons))
-                popup.buttons.forEachIndexed { index, button ->
-                    ButtonCard(button, { next -> edit { copy(buttons = buttons.toMutableList().also { it[index] = next }) } }) {
-                        edit { copy(buttons = buttons.filterIndexed { i, _ -> i != index }) }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (popup.type != PopupType.TOAST) Field(popup.title, { edit { copy(title = it) } }, stringResource(R.string.popup_title))
+                        Field(
+                            popup.message, { edit { copy(message = it) } }, stringResource(R.string.popup_message),
+                            lines = if (popup.type == PopupType.TOAST) 1 else 4
+                        )
                     }
                 }
-                val ok = stringResource(R.string.sample_got_it)
-                if (popup.buttons.size < 3) TextButton({ edit { copy(buttons = buttons + PopupButton(ok)) } }) {
-                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.add_button))
+
+                if (popup.type != PopupType.TOAST) {
+                    SectionTitle(stringResource(R.string.look))
+                    Patch {
+                        Text(stringResource(R.string.accent), style = MaterialTheme.typography.titleSmall)
+                        Accents(popup) { edit { copy(accent = it) } }
+                        Spacer(Modifier.padding(top = 14.dp))
+                        Text(stringResource(R.string.image), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleSmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (popup.image.isNotEmpty()) {
+                                RemoteIcon(File(popup.image), "", 56.dp)
+                                Spacer(Modifier.width(12.dp))
+                            }
+                            TextButton({ pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                                Icon(Icons.Rounded.Image, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(if (popup.image.isEmpty()) R.string.add_image else R.string.change_image))
+                            }
+                            if (popup.image.isNotEmpty()) TextButton({ edit { copy(image = "") } }) { Text(stringResource(R.string.remove)) }
+                        }
+                        if (popup.image.isNotEmpty() && popup.type != PopupType.BANNER) Choice(ImageStyle.entries, popup.imageStyle, {
+                            if (it == ImageStyle.ICON) R.string.image_icon else R.string.image_cover
+                        }) { edit { copy(imageStyle = it) } }
+                        Spacer(Modifier.padding(top = 14.dp))
+                        Text(stringResource(R.string.theme), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleSmall)
+                        Choice(PopupTheme.entries, popup.theme, {
+                            when (it) {
+                                PopupTheme.AUTO -> R.string.theme_auto
+                                PopupTheme.LIGHT -> R.string.theme_light
+                                PopupTheme.DARK -> R.string.theme_dark
+                            }
+                        }) { edit { copy(theme = it) } }
+                        if (popup.type == PopupType.BANNER) Steps(
+                            stringResource(R.string.banner_duration), stringResource(R.string.seconds, popup.duration), popup.duration, 2..30
+                        ) { edit { copy(duration = it) } }
+                    }
                 }
 
-                SectionTitle(stringResource(R.string.closing))
-                Patch(padding = PaddingValues(vertical = 4.dp)) {
-                    SwitchRow(stringResource(R.string.cancelable), popup.cancelable, stringResource(R.string.cancelable_text)) { edit { copy(cancelable = it) } }
-                    SwitchRow(stringResource(R.string.never_option), popup.neverAgain, stringResource(R.string.never_option_text)) { edit { copy(neverAgain = it) } }
-                    if (popup.neverAgain) Field(
-                        popup.neverAgainText, { edit { copy(neverAgainText = it) } }, stringResource(R.string.never_label),
-                        Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-                    Steps(
-                        stringResource(R.string.countdown), if (popup.countdown == 0) stringResource(R.string.none) else stringResource(R.string.seconds, popup.countdown),
-                        popup.countdown, 0..30, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) { edit { copy(countdown = it) } }
+                if (popup.type == PopupType.DIALOG || popup.type == PopupType.SHEET) {
+                    SectionTitle(stringResource(R.string.buttons))
+                    popup.buttons.forEachIndexed { index, button ->
+                        ButtonCard(button, { next -> edit { copy(buttons = buttons.toMutableList().also { it[index] = next }) } }) {
+                            edit { copy(buttons = buttons.filterIndexed { i, _ -> i != index }) }
+                        }
+                    }
+                    val ok = stringResource(R.string.sample_got_it)
+                    if (popup.buttons.size < 3) TextButton({ edit { copy(buttons = buttons + PopupButton(ok)) } }) {
+                        Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.add_button))
+                    }
+
+                    SectionTitle(stringResource(R.string.closing))
+                    Patch(padding = PaddingValues(vertical = 4.dp)) {
+                        SwitchRow(stringResource(R.string.cancelable), popup.cancelable, stringResource(R.string.cancelable_text)) { edit { copy(cancelable = it) } }
+                        SwitchRow(stringResource(R.string.never_option), popup.neverAgain, stringResource(R.string.never_option_text)) { edit { copy(neverAgain = it) } }
+                        if (popup.neverAgain) Field(
+                            popup.neverAgainText, { edit { copy(neverAgainText = it) } }, stringResource(R.string.never_label),
+                            Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                        Steps(
+                            stringResource(R.string.countdown), if (popup.countdown == 0) stringResource(R.string.none) else stringResource(R.string.seconds, popup.countdown),
+                            popup.countdown, 0..30, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) { edit { copy(countdown = it) } }
+                    }
                 }
             }
 
@@ -246,6 +269,81 @@ fun PopupScreen(id: String) {
         ui.back()
         container.popups.update { library -> library.copy(popups = library.popups.filter { it.popup.id != id }) }
     }
+}
+
+/** The popup as a page of code: to be written here, or somewhere else and pasted. */
+@Composable
+private fun CodeEditor(popup: Popup, pickImage: () -> Unit, edit: (Popup.() -> Popup) -> Unit) {
+    val ui = LocalUi.current
+    val context = LocalContext.current
+    var resetting by remember { mutableStateOf(false) }
+    val copied = stringResource(R.string.copied)
+    val noCode = stringResource(R.string.no_code)
+    val request = stringResource(R.string.code_request)
+
+    Patch {
+        Text(stringResource(R.string.code_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton({ context.copyText(popup.html); ui.say(copied) }, Modifier.weight(1f)) {
+                Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.copy), maxLines = 1)
+            }
+            FilledTonalButton({
+                val pasted = context.pastedText()?.let(PopupCode::from)
+                if (pasted == null) ui.say(noCode) else edit { copy(html = pasted) }
+            }, Modifier.weight(1f)) {
+                Icon(Icons.Rounded.ContentPaste, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.paste), maxLines = 1)
+            }
+        }
+        TextButton({ context.copyText(request + "\n\n" + popup.html); ui.say(copied) }) {
+            Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.copy_for_chat))
+        }
+    }
+
+    // Code reads from left to right, whatever language the app speaks
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        OutlinedTextField(
+            popup.html, { edit { copy(html = it) } }, Modifier.fillMaxWidth().semantics { testTag = "code" },
+            minLines = 10, maxLines = 18, shape = MaterialTheme.shapes.small,
+            textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+            keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false)
+        )
+    }
+    TextButton({ resetting = true }) {
+        Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.code_reset))
+    }
+
+    Patch {
+        Text(stringResource(R.string.image), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.code_image), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (popup.image.isNotEmpty()) {
+                RemoteIcon(File(popup.image), "", 56.dp)
+                Spacer(Modifier.width(12.dp))
+            }
+            TextButton(pickImage) {
+                Icon(Icons.Rounded.Image, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(if (popup.image.isEmpty()) R.string.add_image else R.string.change_image))
+            }
+            if (popup.image.isNotEmpty()) TextButton({ edit { copy(image = "") } }) { Text(stringResource(R.string.remove)) }
+        }
+    }
+    Patch(padding = PaddingValues(vertical = 4.dp)) {
+        SwitchRow(stringResource(R.string.code_back), popup.cancelable, stringResource(R.string.code_back_text)) { edit { copy(cancelable = it) } }
+    }
+
+    if (resetting) Confirm(
+        stringResource(R.string.code_reset), stringResource(R.string.code_reset_text), stringResource(R.string.code_reset_confirm), { resetting = false }, dangerous = true
+    ) { edit { copy(html = PopupCode.of(this)) } }
 }
 
 @Composable

@@ -23,12 +23,14 @@ import android.os.Looper;
 import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
 import android.text.util.Linkify;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.WebView;
 import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -109,6 +111,14 @@ public final class DialogRenderer {
     }
 
     private Handle show() {
+        if (!spec.html.isEmpty()) {
+            try {
+                return showPage();
+            } catch (RuntimeException noWebView) {
+                // Drawn from the rest of the settings then, which is better than nothing
+                Log.w("Patchwork", "Cannot show the code of a popup", noWebView);
+            }
+        }
         if (DialogSpec.TYPE_TOAST.equals(spec.type)) {
             String text = spec.title.isEmpty() ? spec.message
                     : spec.message.isEmpty() ? spec.title : spec.title + "\n" + spec.message;
@@ -180,6 +190,72 @@ public final class DialogRenderer {
             }, spec.duration * 1000L);
         }
         return handle;
+    }
+
+    private Handle showPage() {
+        final WebView page = CodePage.create(activity, spec.html, handler, new CodePage.Host() {
+            @Override
+            public void act(String action, String value) {
+                if (handle == null || handle.closed) return;
+                perform(action, value);
+                // Opening a link or copying a text may be one of many things the popup offers
+                if ("dismiss".equals(action) || "never".equals(action) || "exit".equals(action)) finish("never".equals(action));
+            }
+
+            @Override
+            public void broken() {
+                if (handle != null && !handle.closed) finish(false);
+            }
+
+            @Override
+            public boolean isDark() {
+                return dark;
+            }
+
+            @Override
+            public InputStream image() {
+                try {
+                    return spec.image.isEmpty() ? null : open(spec.image);
+                } catch (Exception gone) {
+                    return null;
+                }
+            }
+        });
+
+        dialog = new Dialog(activity);
+        handle = new Handle(dialog);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(page, new ViewGroup.LayoutParams(MATCH, MATCH));
+        // A page that never closes itself needs another way out
+        dialog.setCancelable(spec.cancelable || !spec.html.contains("Popup."));
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface ignored) {
+                page.destroy();
+                close(false);
+            }
+        });
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.getDecorView().setPadding(0, 0, 0, 0);
+            window.setLayout(MATCH, MATCH);
+            window.setWindowAnimations(android.R.style.Animation_Dialog);
+            // How dark it gets behind the popup is up to the page as well
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        dialog.show();
+        return handle;
+    }
+
+    private void finish(boolean never) {
+        handler.removeCallbacksAndMessages(null);
+        if (handle.closed) return;
+        handle.closed = true;
+        dismissQuietly(dialog);
+        listener.onClosed(never);
     }
 
     private void close(boolean never) {
@@ -350,13 +426,8 @@ public final class DialogRenderer {
             @Override
             public void onClick(View ignored) {
                 boolean never = "never".equals(button.action) || (neverAgain != null && neverAgain.isChecked());
-                act(button);
-                handler.removeCallbacksAndMessages(null);
-                if (!handle.closed) {
-                    handle.closed = true;
-                    dismissQuietly(dialog);
-                    listener.onClosed(never);
-                }
+                perform(button.action, button.value);
+                finish(never);
             }
         });
         return view;
@@ -419,22 +490,22 @@ public final class DialogRenderer {
         return view;
     }
 
-    private void act(DialogSpec.Button button) {
+    private void perform(String action, String value) {
         try {
-            if ("url".equals(button.action)) {
-                Uri uri = Uri.parse(button.value.contains(":") ? button.value : "https://" + button.value);
+            if ("url".equals(action)) {
+                Uri uri = Uri.parse(value.contains(":") ? value : "https://" + value);
                 if (isOpenable(uri)) activity.startActivity(new Intent(Intent.ACTION_VIEW, uri));
-            } else if ("copy".equals(button.action)) {
+            } else if ("copy".equals(action)) {
                 ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-                clipboard.setPrimaryClip(ClipData.newPlainText(spec.title, button.value));
-            } else if ("share".equals(button.action)) {
-                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, button.value);
+                clipboard.setPrimaryClip(ClipData.newPlainText(spec.title, value));
+            } else if ("share".equals(action)) {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, value);
                 activity.startActivity(Intent.createChooser(send, null));
-            } else if ("exit".equals(button.action)) {
+            } else if ("exit".equals(action)) {
                 activity.finishAffinity();
             }
         } catch (RuntimeException nothingOpensIt) {
-            Toast.makeText(activity, button.value, Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, value, Toast.LENGTH_LONG).show();
         }
     }
 

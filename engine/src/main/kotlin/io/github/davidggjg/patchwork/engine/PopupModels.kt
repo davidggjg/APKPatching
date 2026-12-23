@@ -27,6 +27,10 @@ data class Popup(
     val neverAgain: Boolean = false,
     val neverAgainText: String = "Don't show again",
     val duration: Int = 6,
+    /** Whether [html] is the popup, rather than what is chosen above. */
+    val byCode: Boolean = false,
+    /** A whole web page. `CodePage.java` of the hook module says what it can call. */
+    val html: String = "",
     val rules: PopupRules = PopupRules()
 )
 

@@ -37,6 +37,15 @@ class ForeignPatchesTest {
     private val keystore by lazy { KeystoreRef(folder.root.resolve("key.p12").path, "patchwork", "secret") }
     private val popup = Popup(id = "ours", title = "Ours", message = "The only one to open", buttons = listOf(PopupButton("Fine")))
 
+    /** The next in line, written as a page. Its square is the picture that was picked for it. */
+    private fun codePopup() = Popup(id = "code", title = "Made of code", message = "Exactly as written", buttons = listOf(PopupButton("Lovely")), byCode = true).let { popup ->
+        val picture = folder.root.resolve("picture.png")
+        val image = java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        for (x in 0 until 64) for (y in 0 until 64) image.setRGB(x, y, 0xB3362B)
+        javax.imageio.ImageIO.write(image, "png", picture)
+        popup.copy(image = picture.path).let { it.copy(html = PopupCode.of(it)) }
+    }
+
     /** What a source could hold: a nag, and a new package that is only set when all patches are through. */
     private fun foreignPatch() = patch(name = "Foreign") {
         extendWith(Supplier { checkNotNull(javaClass.classLoader.getResourceAsStream("patchwork/nag.bin")) })
@@ -82,7 +91,7 @@ class ForeignPatchesTest {
             outputFile = folder.root.resolve("out.apk").path,
             workDir = folder.root.resolve("work").path,
             packageName = READER,
-            popups = PopupPack(listOf(popup)),
+            popups = PopupPack(listOf(popup, codePopup())),
             keystore = keystore,
             device = DeviceRef(listOf("arm64-v8a")),
             slim = false // It is started on an emulator later on, which is no phone inside

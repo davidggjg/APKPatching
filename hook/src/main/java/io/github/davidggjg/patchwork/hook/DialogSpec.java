@@ -50,6 +50,9 @@ public final class DialogSpec {
     /** How long a banner stays, in seconds. */
     public final int duration;
 
+    /** The page that is the popup, or empty for one that is drawn from what is above. */
+    public final String html;
+
     public final String frequency;
     public final int everyN;
     public final int maxShows;
@@ -76,6 +79,8 @@ public final class DialogSpec {
         neverAgainOption = json.optBoolean("neverAgain", false);
         neverAgainText = json.optString("neverAgainText", "Don't show again");
         duration = Math.max(2, json.optInt("duration", 6));
+
+        html = json.optBoolean("byCode", false) ? json.optString("html", "") : "";
 
         JSONArray list = json.optJSONArray("buttons");
         for (int i = 0; list != null && i < list.length(); i++) {

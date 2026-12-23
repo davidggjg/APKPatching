@@ -7,6 +7,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -34,6 +35,13 @@ class ForeignPatchesTest {
         assertNull("A patch opened a dialog", device.wait(Until.findObject(By.text(Pattern.compile("Nag .*"))), 4000))
         picture("foreign-popup")
         device.findObject(By.text("Fine")).click()
+
+        // The next one is a page of code, which draws itself and closes itself
+        assertNotNull("The popup made of code did not open", device.wait(Until.findObject(By.text("Made of code")), 30_000))
+        device.waitForIdle(2000)
+        picture("foreign-code")
+        device.findObject(By.text("Lovely")).click()
+        assertTrue("The code cannot close its popup", device.wait(Until.gone(By.text("Made of code")), 10_000))
         assertNull("A patch opened a dialog afterwards", device.wait(Until.findObject(By.text(Pattern.compile("Nag .*"))), 4000))
         picture("foreign-quiet")
 

@@ -1,6 +1,8 @@
 package io.github.davidggjg.patchwork
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -259,6 +261,29 @@ class ScreensTest {
         compose.onNodeWithText("ימים האלה", substring = true).performScrollTo()
         settle()
         picture("popup-rules")
+    }
+
+    @Test
+    fun popupByCode() {
+        open()
+        go("popup/a")
+        compose.onNodeWithText("קוד").performClick()
+        settle()
+        picture("popup-code")
+        fun code() = container.popups.value.popups.first { it.popup.id == "a" }.popup.html
+        assertTrue("ברוכים הבאים" in code() && "#2A7561" in code(), "The code does not start out as the popup")
+
+        // The answer of a chat goes in with whatever it says around the code
+        context.getSystemService(ClipboardManager::class.java)
+            .setPrimaryClip(ClipData.newPlainText("", "הנה:\n```html\n<html><body>שלי</body></html>\n```\nבהצלחה!"))
+        compose.onNodeWithText("הדבקה").performClick()
+        settle()
+        assertEquals("<html><body>שלי</body></html>", code())
+        // The ready-made one is still what it was
+        compose.onNodeWithText("עורך מוכן").performClick()
+        settle()
+        assertEquals("ברוכים הבאים", container.popups.value.popups.first { it.popup.id == "a" }.popup.title)
+        compose.onNodeWithText("כותרת").assertExists()
     }
 
     @Test

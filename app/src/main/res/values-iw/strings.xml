@@ -55,6 +55,7 @@
     <string name="built_on">נבנה על בסיס</string>
     <string name="button_text">הטקסט על הכפתור</string>
     <string name="buttons">כפתורים</string>
+    <string name="by_code">קוד</string>
     <string name="cancelable_text">או בתנועת חזרה</string>
     <string name="cancelable">אפשר לסגור בלחיצה מחוץ לחלון</string>
     <string name="cancel">ביטול</string>
@@ -71,8 +72,17 @@
     <string name="chosen">נבחר</string>
     <string name="clear">ניקוי</string>
     <string name="closing">סגירה</string>
+    <string name="code_back_text">כשזה כבוי, רק הקוד סוגר אותו, עם Popup.close()</string>
+    <string name="code_back">סגירה בכפתור \"חזרה\"</string>
+    <string name="code_image">בקוד קוראים לה \"image\": &lt;img src=\"image\"&gt;</string>
+    <string name="code_request">זה דיאלוג של אפליקציית אנדרואיד, כדף HTML אחד שמכסה את כל המסך. צריך לשנות אותו לפי מה שאבקש למטה, ולענות רק עם הקוד המלא, בבלוק אחד.\n\nכללים:\n• הכול בקובץ אחד: CSS ו-JavaScript בפנים, בלי ספריות.\n• הרקע שמאחורי הדיאלוג שקוף.\n• בכפתורים אפשר להשתמש ב: Popup.close() סוגר, Popup.open(\'https://…\') פותח קישור, Popup.copy(\'…\') מעתיק, Popup.share(\'…\') משתף, Popup.never() סוגר ולא מציג שוב, Popup.exit() סוגר את האפליקציה, Popup.dark() אומר אם הטלפון במצב כהה.\n• חייבת להיות דרך לסגור אותו.\n• התמונה שלי, אם בחרתי, נמצאת ב-&lt;img src=\"image\"&gt;.\n\nמה לשנות: (לכתוב כאן)\n\nהקוד עכשיו:</string>
+    <string name="code_reset_confirm">איפוס</string>
+    <string name="code_reset_text">הקוד שכאן יוחלף בקוד של הדיאלוג מהעורך המוכן.</string>
+    <string name="code_reset">חזרה לקוד ברירת המחדל</string>
+    <string name="code_text">כל הדיאלוג הוא הקוד הזה: גדלים, צבעים, טקסטים וכפתורים. אפשר לשנות אותו כאן, או להעתיק, לתת למישהו אחר לשפר, ולהדביק במקום מה שיש כאן.</string>
     <string name="color_code">קוד צבע</string>
     <string name="copied">הועתק</string>
+    <string name="copy_for_chat">העתקה ל-ChatGPT, עם הוראות</string>
     <string name="copy">העתקה</string>
     <string name="countdown">המתנה עד שאפשר לסגור</string>
     <string name="create">יצירה</string>
@@ -170,6 +180,7 @@
     <string name="next">הבא</string>
     <string name="no_app_found_text">אם היא מותקנת, עדיין אפשר להכניס לה דיאלוגים ופאצ\'ים כלליים.</string>
     <string name="no_app_found">אין אפליקציה כזו בקטלוג</string>
+    <string name="no_code">אין קוד במה שהועתק</string>
     <string name="no_history_text">כל אפליקציה שתותאם תופיע כאן, עם כל מה ששונה בה.</string>
     <string name="no_history">עדיין אין כאן כלום</string>
     <string name="no_limit">ללא הגבלה</string>
@@ -212,6 +223,7 @@
     <string name="password_new_text">בחרו סיסמה לקובץ. בלעדיה אי אפשר להשתמש בו, ואין דרך לשחזר אותה.</string>
     <string name="password_short">לפחות 6 תווים</string>
     <string name="password">סיסמה</string>
+    <string name="paste">הדבקה</string>
     <string name="patch_again">התאמה חוזרת עם אותן בחירות</string>
     <string name="patch_anyway">להתאים בכל זאת</string>
     <string name="patch_failed_text">בדרך כלל הוא עדיין לא תומך בגרסה הזו, או מתנגש עם פאצ\' אחר. כל השאר יכול להמשיך בלעדיו.</string>
@@ -246,6 +258,7 @@
     <string name="prerelease">גרסאות מוקדמות</string>
     <string name="preview">תצוגה מקדימה</string>
     <string name="reading_file">קורא את הקובץ…</string>
+    <string name="ready_made">עורך מוכן</string>
     <string name="recommended">מומלץ</string>
     <string name="releases_text">הורדות ומה השתנה</string>
     <string name="releases">כל הגרסאות</string>

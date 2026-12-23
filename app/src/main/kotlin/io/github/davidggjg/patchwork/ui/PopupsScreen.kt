@@ -80,7 +80,7 @@ fun SavedPopup.title(): String =
 /** Shows a popup exactly the way a patched app does, by the very code that goes into one. */
 fun preview(activity: Activity, popup: Popup) {
     // Trying out "close the app" should not close this one
-    val harmless = popup.copy(buttons = popup.buttons.map { if (it.action == ButtonAction.EXIT) it.copy(action = ButtonAction.DISMISS) else it })
+    val harmless = popup.copy(html = popup.html.replace("Popup.exit(", "Popup.close("), buttons = popup.buttons.map { if (it.action == ButtonAction.EXIT) it.copy(action = ButtonAction.DISMISS) else it })
     DialogRenderer.show(activity, DialogSpec(JSONObject(PatchworkJson.encodeToString(Popup.serializer(), harmless)))) {}
 }
 
