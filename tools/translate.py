@@ -46,6 +46,9 @@ AFTER = [
     ("icon", "אייקון", "סמל"), ("premium", "פרמיום", "פרימיום"), ("volume", r"נפח(?![א-ת])", "עוצמת השמע"),
     ("patches", r"(?:פתקים|טלאים|תיקונים)", "פאצ'ים"), ("patch", r"(?:פתק|טלאי)(?![א-ת])", "פאץ'"),
     ("feed", r"(?:זרם|זרימה|עדכון)(?![א-ת])", "פיד"), ("swip", "סלילה", "החלקה"), ("launcher", "מריצה", "מסך הבית"),
+    ("post", r"הודעות(?![א-ת])", "פוסטים"), ("post", r"הודעה(?![א-ת])", "פוסט"), ("post", r"הודעת ", "פוסט "),
+    ("comment", r"הערות(?![א-ת])", "תגובות"), ("comment", r"הערה(?![א-ת])", "תגובה"),
+    ("feed", r"זרמים(?![א-ת])", "פידים"), ("feed", r"זרמי ", "פידים של "),
     ("banner", "כרזות", "באנרים"), ("banner", r"(?:כרזה|דגל)(?![א-ת])", "באנר"),
 ]
 
@@ -109,8 +112,13 @@ def prepared(text):
 
 def polished(source, hebrew):
     for word, wrong, right in AFTER:
+        if word == "post" and re.search("message|notif|announce", source, re.I):
+            continue
         if word in source.lower():
             hebrew = re.sub(wrong, right, hebrew)
+    # It puts spaces into versions and names, as in "2026. 24. 0"
+    for whole in set(re.findall(r"\w+(?:\.\w+)+", source)):
+        hebrew = re.sub(r"\. ?".join(map(re.escape, whole.split("."))), whole, hebrew)
     # Out of nowhere it likes to end with "Name" or "Comment"
     tail = re.search(r"\s*([A-Za-z]+)$", hebrew)
     if tail and tail[1].lower() not in source.lower():
@@ -194,6 +202,8 @@ def merge(lines, parts):
     result = known()
     for part in parts:
         result.update(json.loads(pathlib.Path(part).read_text()))
+    # What was learned about the mistakes of the model since then goes for what is there already, too
+    result.update({key_of(line): polished(line, result[key_of(line)]) for line in lines if result.get(key_of(line))})
     manual = by_hand()
     lines = {**lines, **json.loads(BY_HAND.read_text())}
     result.update({key_of(line): manual[line.lower()] for line in lines if line.lower() in manual})

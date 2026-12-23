@@ -23,6 +23,8 @@ class Translate(unittest.TestCase):
         self.assertFalse(translate.is_sound("Hide ads", "Hide ads"))
         self.assertFalse(translate.is_sound("Hide ads", "כן כן כן כן כן כן"))
         self.assertFalse(translate.is_sound("Removes premium", "מסיר כניסה ראשונה"))
+        self.assertEqual("עובד עם 2026.24.0 ומעלה.", translate.polished("Works with 2026.24.0 and newer.", "עובד עם 2026. 24. 0 ומעלה."))
+        self.assertEqual("הסתרת פוסטים", translate.polished("Hide posts", "הסתרת הודעות"))
         self.assertEqual("הסתרת הודעות", translate.polished("Hide messages", "הסתרת הודעותComment"))
 
 

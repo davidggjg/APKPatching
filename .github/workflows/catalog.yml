@@ -30,6 +30,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with: { ref: main } # Not what started this, as an earlier run may have added to it since
       - run: python3 -m unittest discover tools
       - if: github.event_name != 'push'
         run: python3 tools/build_catalog.py
@@ -55,6 +56,7 @@ jobs:
         part: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v7
+        with: { ref: main } # Not what started this, as an earlier run may have added to it since
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install --quiet ctranslate2==4.9.4 sentencepiece==0.2.3 huggingface_hub==2.8.0
@@ -76,7 +78,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-        with: { ref: main }
+        with: { ref: main } # Not what started this, as an earlier run may have added to it since
       - uses: actions/download-artifact@v8
         with: { path: parts, merge-multiple: true }
       - run: python3 tools/translate.py merge parts/lines.json parts/part-*.json
