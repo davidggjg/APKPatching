@@ -6,7 +6,8 @@ api="${1:?}" data="${2:?}"
 sdk="${ANDROID_HOME:?}"
 image="system-images;android-$api;default;x86_64"
 export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH"
-mkdir -p device-logs
+export ANDROID_AVD_HOME="$HOME/.android/avd" # The tools do not agree on where it is
+mkdir -p device-logs "$ANDROID_AVD_HOME"
 
 # GitHub's machines have KVM, but not for everyone
 if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
@@ -23,7 +24,7 @@ echo no | avdmanager create avd --force --name journey --package "$image" --devi
   echo "vm.heapSize=512"
   echo "disk.dataPartition.size=6G"
   echo "hw.keyboard=yes"
-} >> "${ANDROID_AVD_HOME:-$HOME/.android/avd}/journey.avd/config.ini"
+} >> "$ANDROID_AVD_HOME/journey.avd/config.ini"
 
 emulator -avd journey -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 3 > device-logs/emulator.log 2>&1 &
 trap 'adb logcat -d > device-logs/logcat.txt 2>/dev/null || true; adb emu kill > /dev/null 2>&1 || true' EXIT
