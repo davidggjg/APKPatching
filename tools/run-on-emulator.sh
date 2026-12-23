@@ -30,11 +30,24 @@ emulator -avd journey -no-window -no-audio -no-boot-anim -no-snapshot -gpu swift
 trap 'adb logcat -d > device-logs/logcat.txt 2>/dev/null || true; adb emu kill > /dev/null 2>&1 || true' EXIT
 
 timeout 300 adb wait-for-device
-for _ in $(seq 120); do
-  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && booted=1 && break
-  sleep 3
-done
-[ "${booted:-}" = 1 ] || { echo "The emulator did not start"; tail -50 device-logs/emulator.log; exit 1; }
+wait_for_boot() {
+  for _ in $(seq 120); do
+    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return
+    sleep 3
+  done
+  echo "The emulator did not start"; tail -50 device-logs/emulator.log; exit 1
+}
+wait_for_boot
+if [ "$api" -lt 30 ]; then
+  # Older images learn the size of the heap while Android starts, and at times too late: apps then get
+  # 16 MB, which no phone has. By now it is known, so starting Android once more settles it
+  adb root > /dev/null
+  timeout 60 adb wait-for-device
+  adb shell getprop dalvik.vm.heapsize
+  adb shell "stop; setprop sys.boot_completed 0; start"
+  sleep 5
+  wait_for_boot
+fi
 
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $scale 0; done
 adb shell settings put global verifier_verify_adb_installs 0
