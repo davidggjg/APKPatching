@@ -20,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - name: Fetch the apps to patch
         run: tools/fetch-test-data.sh "$RUNNER_TEMP/testdata"
@@ -31,12 +31,12 @@ jobs:
           PATCHWORK_TEST_DATA: ${{ runner.temp }}/testdata
       - name: Screens and logic of the app
         run: ./gradlew :app:testDebugUnitTest --console=plain
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screens
           path: app/build/screenshots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-reports
@@ -49,8 +49,8 @@ jobs:
     outputs:
       signed: ${{ steps.key.outputs.signed }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: gradle }
 
       # The key itself is in the repository, encrypted. Only its password is a secret
@@ -91,7 +91,7 @@ jobs:
           signer=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs out/*.apk | tee /dev/stderr | grep -oiE '[0-9a-f]{64}' | head -1)
           [ "$signer" = "$(cat signing/certificate.sha256)" ] || { echo "::error::Signed with another key"; exit 1; }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Patchwork
           path: out/*.apk
@@ -106,8 +106,8 @@ jobs:
         # 10 has to do without an engine process of its own, 15 is what most phones run
         api: [29, 35]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - name: Build
         run: |
@@ -115,7 +115,7 @@ jobs:
           ./gradlew :app:assembleRelease :e2e:assembleRelease -PdebugSigned --console=plain
       - name: Go the whole way a user goes
         run: tools/run-on-emulator.sh ${{ matrix.api }} "$RUNNER_TEMP/testdata"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: device-${{ matrix.api }}
@@ -131,9 +131,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with: { name: Patchwork, path: out }
       - name: Publish
         env:

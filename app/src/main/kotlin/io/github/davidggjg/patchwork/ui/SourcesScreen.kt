@@ -144,7 +144,7 @@ private fun SourceRow(loaded: LoadedSource, onClick: () -> Unit, onToggle: (Bool
             Text(
                 when {
                     loaded.error != null -> loaded.error
-                    loaded.info != null -> pluralStringResource(R.plurals.patches, patches, patches) + " · " + source.version.orEmpty().isolated()
+                    loaded.info != null -> pluralStringResource(R.plurals.patches, patches, patches) + " · " + loaded.version.isolated()
                     else -> stringResource(R.string.downloading)
                 },
                 style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -217,7 +217,7 @@ fun SourceScreen(id: String) {
                 SettingRow(
                     stringResource(R.string.version),
                     listOfNotNull(
-                        source.version?.isolated(),
+                        loaded.version.isolated(),
                         source.updatedAt.takeIf { it > 0 }?.let { DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_DATE) }
                     ).joinToString(" · ")
                 )

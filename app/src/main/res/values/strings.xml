@@ -124,6 +124,7 @@
     <string name="installed_fits">The installed version %1$s fits</string>
     <string name="installed_fits_text">No download needed. It is copied from the phone.</string>
     <string name="installed_ok">%1$s is installed</string>
+    <string name="installed_other_text">No download needed. It is signed by someone else than this source expects, as apps from F-Droid are. If a patch fails, get the version from a download site.</string>
     <string name="installed_on">Installed</string>
     <string name="installed_version">Installed: %1$s</string>
     <string name="installing">Installing…</string>

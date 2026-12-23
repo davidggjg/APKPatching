@@ -94,7 +94,9 @@ private class Suggestion(val source: CatalogSource, val patches: Int, val isBest
 /** What there is to patch, and whether it can be. */
 private sealed interface Input {
     data class Ready(val apk: ApkFile, val supported: Boolean) : Input
-    data class Installed(val app: InstalledApp) : Input
+
+    /** @param genuine False when the source knows the app with another signature, as with builds of F-Droid. */
+    data class Installed(val app: InstalledApp, val genuine: Boolean) : Input
     data class Missing(val version: String?) : Input
 }
 
@@ -132,11 +134,11 @@ fun AppScreen(packageName: String) {
     var warnVersion by remember { mutableStateOf<ApkFile?>(null) }
 
     val current = plan
-    val genuine = device?.takeIf { (app, patched) -> !patched && current != null && isGenuine(app, current) }?.first
+    val untouched = device?.takeIf { (_, patched) -> !patched }?.first
     val input: Input? = current?.let {
         when {
             apk != null && it.supports(apk.version) -> Input.Ready(apk, true)
-            genuine != null && it.supports(genuine.version) -> Input.Installed(genuine)
+            untouched != null && it.supports(untouched.version) -> Input.Installed(untouched, isGenuine(untouched, it))
             apk != null -> Input.Ready(apk, false)
             else -> Input.Missing(it.recommendedVersion)
         }
@@ -437,7 +439,7 @@ private fun InputCard(input: Input?, plan: AppPlan, get: (String?) -> Unit) = Pa
         is Input.Ready ->
             if (input.supported) Triple(Icons.Rounded.CheckCircle, stringResource(R.string.apk_ready, input.apk.version), stringResource(R.string.apk_ready_text))
             else Triple(Icons.Rounded.Warning, stringResource(R.string.apk_wrong, input.apk.version), stringResource(R.string.apk_wrong_text, plan.recommendedVersion.orEmpty()))
-        is Input.Installed -> Triple(Icons.Rounded.PhoneAndroid, stringResource(R.string.installed_fits, input.app.version), stringResource(R.string.installed_fits_text))
+        is Input.Installed -> Triple(Icons.Rounded.PhoneAndroid, stringResource(R.string.installed_fits, input.app.version), stringResource(if (input.genuine) R.string.installed_fits_text else R.string.installed_other_text))
         is Input.Missing -> Triple(
             Icons.Rounded.CloudDownload,
             input.version?.let { stringResource(R.string.apk_needed, it) } ?: stringResource(R.string.apk_needed_any),
@@ -496,7 +498,7 @@ private fun SourceChoice(packageName: String, plan: AppPlan, planned: PlannedSou
                     }
                 }
                 Text(
-                    pluralStringResource(R.plurals.patches, planned.patches.size, planned.patches.size) + " · " + source.version.orEmpty().isolated(),
+                    pluralStringResource(R.plurals.patches, planned.patches.size, planned.patches.size) + " · " + planned.loaded.version.isolated(),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

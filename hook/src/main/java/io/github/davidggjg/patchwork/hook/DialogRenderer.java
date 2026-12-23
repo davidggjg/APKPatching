@@ -334,6 +334,7 @@ public final class DialogRenderer {
         int textColor = primary ? (luminance(accent) > 0.45 ? 0xFF161C2B : 0xFFFFFFFF) : accent;
         TextView view = text(button.text, 15, textColor);
         view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        view.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
         view.setGravity(Gravity.CENTER);
         view.setSingleLine(true);
         view.setEllipsize(TextUtils.TruncateAt.END);

@@ -123,6 +123,7 @@
     <string name="installed_fits">הגרסה המותקנת %1$s מתאימה</string>
     <string name="installed_fits_text">אין צורך בהורדה. היא תועתק מהטלפון.</string>
     <string name="installed_ok">%1$s הותקנה</string>
+    <string name="installed_other_text">אין צורך בהורדה. היא חתומה בחתימה אחרת ממה שהמקור מכיר, כמו אפליקציות מ-F-Droid. אם פאצ\' ייכשל, אפשר להשיג את הגרסה מאתר הורדות.</string>
     <string name="installed_on">הותקנה</string>
     <string name="installed_version">מותקנת: %1$s</string>
     <string name="installing">בהתקנה…</string>

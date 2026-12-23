@@ -10,7 +10,7 @@
     </style>
     <style name="Theme.Patchwork.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/denim_deep</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_mark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
         <item name="postSplashScreenTheme">@style/Theme.Patchwork</item>
     </style>
 </resources>

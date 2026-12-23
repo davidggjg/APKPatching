@@ -155,7 +155,7 @@ class SourceRepository(
         }
         val source = Source(
             id = id, url = address.url, owner = address.owner, icon = icon,
-            name = name ?: if (address.isDirect) address.host else if (address.repo.contains("patches", true)) address.owner else address.repo
+            name = name ?: if (address.isDirect) nameOf(address) else if (address.repo.contains("patches", true)) address.owner else address.repo
         )
         store.update { it + source }
         return source
@@ -186,6 +186,12 @@ class SourceRepository(
                 icon = "https://raw.githubusercontent.com/MorpheApp/morphe-patches/refs/heads/main/patches-bundle.png"
             )
         }
+
+        /** The owner on a forge, which the path starts with, or else the host. */
+        private fun nameOf(address: SourceAddress) =
+            if (address.host in setOf("github.com", "gitlab.com", "codeberg.org", "raw.githubusercontent.com")) {
+                address.url.substringAfter("://").split('/').getOrNull(1) ?: address.host
+            } else address.host
 
         fun idOf(address: SourceAddress): String {
             val readable = if (address.isDirect) address.url.substringAfterLast('/') else "${address.owner}-${address.repo}"

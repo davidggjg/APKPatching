@@ -66,6 +66,9 @@ data class LoadedSource(
     val error: String? = null
 ) {
     val isUsable get() = source.enabled && info != null
+
+    /** The version to show. A bundle added by its own address only has one inside. */
+    val version get() = info?.version?.removePrefix("v") ?: source.version.orEmpty()
 }
 
 /** What the user chose for one app. Only what differs from the defaults of a source is kept. */
