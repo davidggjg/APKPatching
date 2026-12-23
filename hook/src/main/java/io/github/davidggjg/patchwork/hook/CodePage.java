@@ -61,8 +61,8 @@ final class CodePage {
         if (Build.VERSION.SDK_INT >= 29 && Build.VERSION.SDK_INT < 33) settings.setForceDark(WebSettings.FORCE_DARK_OFF);
         view.setWebViewClient(new Client(host));
         view.addJavascriptInterface(new Bridge(handler, host), "Popup");
-        // Shown once it is drawn, so that nothing flashes
-        view.setAlpha(0);
+        // Shown once it is drawn, so that it does not come in pieces. What cannot be seen at all is not drawn
+        view.setAlpha(0.01f);
         view.loadDataWithBaseURL(HOME, html, "text/html", "utf-8", null);
         return view;
     }
@@ -75,8 +75,21 @@ final class CodePage {
         }
 
         @Override
-        public void onPageFinished(WebView view, String url) {
-            view.animate().alpha(1).setDuration(120).start();
+        public void onPageFinished(final WebView view, String url) {
+            if (Build.VERSION.SDK_INT < 23) {
+                show(view);
+                return;
+            }
+            view.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                @Override
+                public void onComplete(long ignored) {
+                    show(view);
+                }
+            });
+        }
+
+        private static void show(WebView view) {
+            view.animate().alpha(1).setStartDelay(50).setDuration(120).start();
         }
 
         /** A link leaves for the browser, and the popup stays what it is. */
