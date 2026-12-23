@@ -16,6 +16,8 @@ import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A popup its author wrote as a web page. The page covers the screen and is transparent, so where the
@@ -59,12 +61,20 @@ final class CodePage {
         settings.setAllowContentAccess(false);
         settings.setGeolocationEnabled(false);
         if (Build.VERSION.SDK_INT >= 29 && Build.VERSION.SDK_INT < 33) settings.setForceDark(WebSettings.FORCE_DARK_OFF);
+        // The one Android 10 came with loses parts of a page when the graphics chip draws it
+        if (engineVersion(settings.getUserAgentString()) < 80) view.setLayerType(WebView.LAYER_TYPE_SOFTWARE, null);
         view.setWebViewClient(new Client(host));
         view.addJavascriptInterface(new Bridge(handler, host), "Popup");
         // Shown once it is drawn, so that it does not come in pieces. What cannot be seen at all is not drawn
         view.setAlpha(0.01f);
         view.loadDataWithBaseURL(HOME, html, "text/html", "utf-8", null);
         return view;
+    }
+
+    /** The number behind "Chrome/", or that of a recent one if there is none. */
+    private static int engineVersion(String userAgent) {
+        Matcher version = Pattern.compile("Chrome/(\\d{1,4})").matcher(userAgent == null ? "" : userAgent);
+        return version.find() ? Integer.parseInt(version.group(1)) : Integer.MAX_VALUE;
     }
 
     private static final class Client extends WebViewClient {

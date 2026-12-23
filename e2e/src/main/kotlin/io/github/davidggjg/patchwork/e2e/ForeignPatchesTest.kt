@@ -46,6 +46,7 @@ class ForeignPatchesTest {
         val button = device.findObject(By.text("Lovely"))
         val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val bounds = button.visibleBounds
+        device.executeShellCommand("dumpsys window windows").let { File(folder, "windows.txt").writeText(it) }
         assertColor("The button of the code", 0x2B4373, screen, bounds.left + bounds.width() / 6, bounds.centerY())
         // The code asks for 60 % of black over the #333333 of the app, and for nothing else to darken it
         assertColor("What is behind the code", 0x141414, screen, 20, screen.height / 2)
