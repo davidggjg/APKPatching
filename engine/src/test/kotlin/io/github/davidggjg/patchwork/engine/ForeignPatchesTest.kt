@@ -84,7 +84,8 @@ class ForeignPatchesTest {
             packageName = READER,
             popups = PopupPack(listOf(popup)),
             keystore = keystore,
-            device = DeviceRef(listOf("arm64-v8a"))
+            device = DeviceRef(listOf("arm64-v8a")),
+            slim = false // It is started on an emulator later on, which is no phone inside
         ).change()
         val done = runBlocking { Engine(request, listOf(foreignPatch())) { }.run() }
         return File(done.outputFile) to done
