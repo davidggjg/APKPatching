@@ -73,6 +73,18 @@ def patches_of(bundle, generation):
     return found
 
 
+def is_gone(url):
+    """Whether the file behind [url] was deleted. A server that is merely busy does not count."""
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "catalog-builder"})
+    try:
+        urllib.request.urlopen(request, timeout=30).close()
+    except urllib.error.HTTPError as error:
+        return error.code in (404, 410)
+    except (urllib.error.URLError, TimeoutError):
+        pass
+    return False
+
+
 def key_of(url):
     return url.split("://", 1)[1].lower().removesuffix(".git").rstrip("/")
 
@@ -107,6 +119,9 @@ def main():
             candidates[bundle["file_hash"]] = entry
 
     entries = list(candidates.values())
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        gone = list(pool.map(lambda entry: is_gone(entry["bundle"]["download_url"]), entries))
+    entries = [entry for entry, deleted in zip(entries, gone) if not deleted]
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
         for entry, patches in zip(entries, pool.map(lambda e: patches_of(e["bundle"], generation), entries)):
             entry["patches"] = patches
