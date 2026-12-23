@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -99,6 +100,7 @@ class ScreensTest {
 
         container = Container(context)
         container.catalog.load()
+        container.translations.load()
         container.sources.start()
         container.directory.refreshInstalled()
         container.settings.update { it.copy(onboarded = true) }
@@ -213,7 +215,14 @@ class ScreensTest {
         compose.onNodeWithText("פאצ'ים (5)").performClick()
         settle()
         picture("app-patches")
+        // In Hebrew, with what the source itself calls it a tap away, and found by either
+        compose.onNodeWithText("הסתרת פרסומות").performClick()
+        settle()
         compose.onNodeWithText("Hide ads").assertExists()
+        picture("app-patches-open")
+        compose.onNodeWithText("חיפוש פאצ'").performTextInput("hide ad")
+        settle()
+        compose.onNodeWithText("הסתרת פרסומות").assertExists()
     }
 
     @Test

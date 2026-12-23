@@ -64,7 +64,7 @@ fun OptionsSheet(patch: PlannedPatch, saved: Map<String, JsonElement>, onDismiss
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Text(patch.info.name, style = MaterialTheme.typography.titleLarge)
+            Text(translations().of(patch.info.name) ?: patch.info.name, style = MaterialTheme.typography.titleLarge)
             androidx.compose.runtime.key(generation) {
                 patch.info.options.forEach { option ->
                     Option(option, values[option.key] ?: option.default) { value -> values[option.key] = value ?: JsonNull }
@@ -80,21 +80,23 @@ fun OptionsSheet(patch: PlannedPatch, saved: Map<String, JsonElement>, onDismiss
 
 @Composable
 private fun Option(option: OptionInfo, value: JsonElement?, onChange: (JsonElement?) -> Unit) = Column {
-    val title = option.title ?: option.key
+    val words = translations()
+    val title = words.of(option.title) ?: option.title ?: option.key
+    val description = words.of(option.description) ?: option.description?.trim()
     val primitive = value as? JsonPrimitive
     if (option.kind == OptionKind.BOOLEAN) {
-        SwitchRow(title, primitive?.booleanOrNull == true, option.description) { onChange(JsonPrimitive(it)) }
+        SwitchRow(title, primitive?.booleanOrNull == true, description) { onChange(JsonPrimitive(it)) }
         return@Column
     }
     Text(title, style = MaterialTheme.typography.titleSmall)
-    option.description?.trim()?.takeIf { it.isNotEmpty() && it != title }?.let {
+    description?.takeIf { it.isNotEmpty() && it != title }?.let {
         Text(it, style = MaterialTheme.typography.bodySmall.foreign(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     // Which preset is chosen shows in the chips, so picking one has to refresh the field below
     var picked by remember { mutableStateOf(0) }
     if (option.presets.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         option.presets.forEach { (label, preset) ->
-            FilterChip(value == preset, { onChange(preset); picked++ }, { Text(label) })
+            FilterChip(value == preset, { onChange(preset); picked++ }, { Text(words.of(label) ?: label) })
         }
     }
     val min = option.min

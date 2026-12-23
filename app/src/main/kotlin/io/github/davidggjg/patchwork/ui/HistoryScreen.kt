@@ -174,7 +174,8 @@ fun HistoryEntryScreen(id: String) {
                         Tag(source.version)
                     }
                     Spacer(Modifier.padding(top = 8.dp))
-                    source.patches.forEach { patch -> Text("•  $patch", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium) }
+                    val words = translations()
+                    source.patches.forEach { patch -> Text("•  ${words.of(patch) ?: patch}", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium) }
                 }
             }
             if (entry.popups.isNotEmpty()) Patch {

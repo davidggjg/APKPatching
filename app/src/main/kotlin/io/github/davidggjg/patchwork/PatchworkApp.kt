@@ -24,6 +24,7 @@ import io.github.davidggjg.patchwork.data.PopupLibrary
 import io.github.davidggjg.patchwork.data.Settings
 import io.github.davidggjg.patchwork.data.Source
 import io.github.davidggjg.patchwork.data.SourceRepository
+import io.github.davidggjg.patchwork.data.TranslationRepository
 import io.github.davidggjg.patchwork.engine.KeystoreRef
 import io.github.davidggjg.patchwork.engine.Keystores
 import io.github.davidggjg.patchwork.engine.Popup
@@ -89,6 +90,7 @@ class Container(private val context: Context) {
 
     val http = Http()
     val catalog = CatalogRepository(context, http)
+    val translations = TranslationRepository(context, http)
     val sources = SourceRepository(context, http, sourceStore, scope)
     val apks = Apks(context)
     val installer = Installer(context)
@@ -106,6 +108,7 @@ class Container(private val context: Context) {
 
     fun start() {
         scope.launch(Dispatchers.IO) { catalog.load() }
+        scope.launch(Dispatchers.IO) { translations.load() }
         scope.launch { sources.start() }
         scope.launch { directory.refreshInstalled() }
         scope.launch(Dispatchers.IO) { File(context.cacheDir, "work").deleteRecursively() }

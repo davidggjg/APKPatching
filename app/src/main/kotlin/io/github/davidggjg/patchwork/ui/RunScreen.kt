@@ -228,7 +228,7 @@ private fun Failed(entry: HistoryEntry, state: RunState) {
     val failure = state.failedPatch
     Notice(
         Icons.Rounded.Error, stringResource(if (failure != null) R.string.patch_failed else R.string.run_failed),
-        failure?.patch ?: entry.error, kind = NoticeKind.BAD
+        failure?.patch?.let { translations().of(it) ?: it } ?: entry.error, kind = NoticeKind.BAD
     )
     if (failure != null) {
         Text(

@@ -77,6 +77,7 @@ fun SourcesScreen() {
         refreshing = true
         val updated = container.sources.refresh()
         runCatching { container.catalog.refresh() }
+        runCatching { container.translations.refresh() }
         refreshing = false
         ui.say(
             if (updated.isEmpty()) context.getString(R.string.all_up_to_date)

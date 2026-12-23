@@ -31,6 +31,7 @@ class UpdateWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
         val outdatedBefore = container.outdated()
         container.sources.refresh()
         quietly { container.catalog.refresh() }
+        quietly { container.translations.refresh() }
         val update = quietly { container.selfUpdate.check() }
 
         val outdated = container.outdated() - outdatedBefore.toSet()

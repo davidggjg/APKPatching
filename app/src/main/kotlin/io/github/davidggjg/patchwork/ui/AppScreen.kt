@@ -606,6 +606,7 @@ private fun Patches(packageName: String, plan: AppPlan, setup: AppSetup) {
         }
     }
 
+    val words = translations()
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (active.isEmpty()) {
             item("empty") { Empty(Icons.Rounded.Extension, stringResource(R.string.no_patches), stringResource(R.string.no_patches_text)) }
@@ -614,7 +615,7 @@ private fun Patches(packageName: String, plan: AppPlan, setup: AppSetup) {
         item("search") { SearchField(query, stringResource(R.string.search_patches)) { query = it } }
         val wanted = query.trim()
         fun List<PlannedPatch>.found() = filter {
-            wanted.isEmpty() || it.info.name.contains(wanted, true) || it.info.description?.contains(wanted, true) == true
+            wanted.isEmpty() || listOf(it.info.name, it.info.description, words.of(it.info.name), words.of(it.info.description)).any { text -> text?.contains(wanted, true) == true }
         }
 
         active.forEach { source ->
@@ -659,16 +660,23 @@ private fun LazyListScope.patchRows(
 ) = items(patches, { "${it.sourceId}/${it.key}" }) { patch ->
     val changed = setup.options[patch.sourceId]?.get(patch.key).orEmpty().isNotEmpty()
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val words = translations()
+    val name = remember(words, patch.info) { words.of(patch.info.name) }
+    val description = remember(words, patch.info) { words.of(patch.info.description) ?: patch.info.description }
     Patch(padding = PaddingValues(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clickable { expanded = !expanded }) {
-                Text(patch.info.name, style = MaterialTheme.typography.titleSmall)
-                patch.info.description?.let {
+                Text(name ?: patch.info.name, style = MaterialTheme.typography.titleSmall)
+                description?.let {
                     Text(
                         it, style = MaterialTheme.typography.bodySmall.foreign(), color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis
                     )
                 }
+                // What the source itself calls it, to look it up or to ask about it
+                if (expanded && name != null) Text(
+                    patch.info.name, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall.foreign(), color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (patch.info.options.isNotEmpty()) IconButton({ onOptions(patch) }, enabled = patch.selected) {
                 Icon(
