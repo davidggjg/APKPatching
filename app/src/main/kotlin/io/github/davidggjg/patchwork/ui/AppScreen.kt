@@ -396,10 +396,10 @@ private fun Overview(
             Patch(padding = PaddingValues(0.dp)) {
                 library.popups.forEach { saved ->
                     val id = saved.popup.id
-                    SwitchRow(
-                        saved.title(), saved.everywhere || id in setup.popups, enabled = !saved.everywhere,
-                        text = if (saved.everywhere) stringResource(R.string.in_every_app) else null
-                    ) { on -> container.editSetup(packageName) { it.copy(popups = if (on) it.popups + id else it.popups - id) } }
+                    // Nothing to decide here, and a switch that cannot be moved looks like one that is off
+                    if (saved.everywhere) SettingRow(saved.title(), stringResource(R.string.in_every_app)) {
+                        Icon(Icons.Rounded.CheckCircle, stringResource(R.string.chosen), tint = MaterialTheme.colorScheme.tertiary)
+                    } else SwitchRow(saved.title(), id in setup.popups) { on -> container.editSetup(packageName) { it.copy(popups = if (on) it.popups + id else it.popups - id) } }
                 }
             }
         }
