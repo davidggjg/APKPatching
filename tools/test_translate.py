@@ -24,6 +24,7 @@ class Translate(unittest.TestCase):
         self.assertFalse(translate.is_sound("Hide ads", "כן כן כן כן כן כן"))
         self.assertFalse(translate.is_sound("Removes premium", "מסיר כניסה ראשונה"))
         self.assertEqual("עובד עם 2026.24.0 ומעלה.", translate.polished("Works with 2026.24.0 and newer.", "עובד עם 2026. 24. 0 ומעלה."))
+        self.assertEqual("שימוש ב-Mapbox, תיקון ל-Google", translate.polished("Use Mapbox, fix Google", "שימוש בMapbox, תיקון ל- Google"))
         self.assertEqual("הסתרת פוסטים", translate.polished("Hide posts", "הסתרת הודעות"))
         self.assertEqual("הסתרת הודעות", translate.polished("Hide messages", "הסתרת הודעותComment"))
 

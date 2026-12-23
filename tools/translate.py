@@ -119,6 +119,9 @@ def polished(source, hebrew):
     # It puts spaces into versions and names, as in "2026. 24. 0"
     for whole in set(re.findall(r"\w+(?:\.\w+)+", source)):
         hebrew = re.sub(r"\. ?".join(map(re.escape, whole.split("."))), whole, hebrew)
+    # A name in Latin letters is held apart from what is put before it
+    hebrew = re.sub(r"(?<![א-ת])(ל|ב|ו|מ|ה|ש)- ?(?=[A-Za-z])", r"\1-", hebrew)
+    hebrew = re.sub(r"(?<![א-ת])([לבומהש])(?=[A-Za-z])", r"\1-", hebrew).replace("שימוש בה", "שימוש ב")
     # Out of nowhere it likes to end with "Name" or "Comment"
     tail = re.search(r"\s*([A-Za-z]+)$", hebrew)
     if tail and tail[1].lower() not in source.lower():
