@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The signing key and what the user set up, but none of the APKs -->
+<full-backup-content>
+    <include domain="file" path="state/" />
+    <include domain="file" path="signing/" />
+    <include domain="file" path="images/" />
+</full-backup-content>

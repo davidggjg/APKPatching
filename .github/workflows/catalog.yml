@@ -1,0 +1,26 @@
+name: Catalog
+
+# Once a week the sources are ranked anew, and the app picks the result up by itself
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/build_catalog.py
+      - name: Keep what changed
+        run: |
+          git diff --quiet -- catalog/catalog.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh the catalog" -- catalog/catalog.json
+          git pull --rebase
+          git push

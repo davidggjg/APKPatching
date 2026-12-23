@@ -1,0 +1,11 @@
+# Packages the catalog leaves out, one regular expression per line, matched against the whole name.
+com\.tinder
+com\.badoo\..*
+com\.bumble\..*
+com\.connected2\..*
+com\.guochao\.faceshow
+com\.lbrc\.PeriodCalendar
+com\.naraorganics\.nara
+jp\.pxv\.android
+omegle\.tv
+.*\.dating(app)?(\..*)?

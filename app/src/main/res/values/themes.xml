@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="denim">#2B4373</color>
+    <color name="denim_deep">#1B2C4F</color>
+    <color name="thread">#F0B557</color>
+    <color name="window">#EDF0F6</color>
+
+    <style name="Theme.Patchwork" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+    </style>
+    <style name="Theme.Patchwork.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/denim_deep</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_mark</item>
+        <item name="postSplashScreenTheme">@style/Theme.Patchwork</item>
+    </style>
+</resources>

@@ -1,0 +1,13 @@
+.gradle/
+build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+.cxx/
+captures/
+__pycache__/
+# Signing material never goes into the repository in the clear
+*.jks
+*.keystore
+signing/*.password

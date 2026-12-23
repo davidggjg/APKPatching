@@ -1,0 +1,21 @@
+Patchwork
+Copyright (C) 2026 the Patchwork authors
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU
+General Public License, version 3 (see LICENSE).
+
+It builds on the work of others:
+
+* Morphe Patcher (https://github.com/MorpheApp/morphe-patcher), GPL-3.0 with additional terms under
+  section 7, used unmodified as a library. "Morphe" is the name of that project. This project is not
+  affiliated with it, nor endorsed by it.
+* ReVanced Patcher (https://github.com/ReVanced/revanced-patcher), GPL-3.0, which Morphe Patcher is
+  derived from.
+* Patch Bundle Registry (https://patch-bundles.jmancentral.com), whose public data the catalog of
+  sources is ranked from.
+* The idea of raising the heap of a child process by preloading a property override comes from
+  ReVanced Manager and Universal ReVanced Manager, both GPL-3.0 (app/src/main/cpp).
+* The Rubik typeface, SIL Open Font License 1.1 (app/src/main/res/raw/rubik_license.txt).
+
+Patches are not part of this repository. The app downloads them from their authors, under their
+own licences.

@@ -1,0 +1,150 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Fetch the apps to patch
+        run: tools/fetch-test-data.sh "$RUNNER_TEMP/testdata"
+      - name: Engine, on real apps and a real bundle
+        run: ./gradlew :engine:test --console=plain
+        env:
+          PATCHWORK_TEST_DATA: ${{ runner.temp }}/testdata
+      - name: Screens and logic of the app
+        run: ./gradlew :app:testDebugUnitTest --console=plain
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: app/build/screenshots
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          path: "**/build/reports/tests"
+
+  apk:
+    name: APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+
+      # The key itself is in the repository, encrypted. Only its password is a secret
+      - name: Unlock the signing key
+        id: key
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_PASSWORD" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=No signing password::Add the secret SIGNING_PASSWORD under Settings, Secrets and variables, Actions. Until then only a test build is made."
+          else
+            keytool -list -keystore signing/release.p12 -storepass:env SIGNING_PASSWORD > /dev/null ||
+              { echo "::error title=Wrong signing password::SIGNING_PASSWORD does not open signing/release.p12."; exit 1; }
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the app
+        if: steps.key.outputs.signed == 'true'
+        env:
+          PATCHWORK_KEYSTORE: ${{ github.workspace }}/signing/release.p12
+          PATCHWORK_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleRelease --console=plain
+          mkdir out
+          cp app/build/outputs/apk/release/app-release.apk "out/Patchwork-1.0.$GITHUB_RUN_NUMBER.apk"
+
+      - name: Build a test version
+        if: steps.key.outputs.signed != 'true'
+        run: |
+          ./gradlew :app:assembleDebug --console=plain
+          mkdir out
+          cp app/build/outputs/apk/debug/app-debug.apk "out/Patchwork-test-1.0.$GITHUB_RUN_NUMBER.apk"
+
+      - name: Check the signature
+        if: steps.key.outputs.signed == 'true'
+        run: |
+          signer=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs out/*.apk | tee /dev/stderr | grep -oiE '[0-9a-f]{64}' | head -1)
+          [ "$signer" = "$(cat signing/certificate.sha256)" ] || { echo "::error::Signed with another key"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Patchwork
+          path: out/*.apk
+
+  device:
+    name: Android ${{ matrix.api }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # 10 has to do without an engine process of its own, 15 is what most phones run
+        api: [29, 35]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Build
+        run: |
+          tools/fetch-test-data.sh "$RUNNER_TEMP/testdata"
+          ./gradlew :app:assembleRelease :e2e:assembleRelease -PdebugSigned --console=plain
+      - name: Go the whole way a user goes
+        run: tools/run-on-emulator.sh ${{ matrix.api }} "$RUNNER_TEMP/testdata"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-${{ matrix.api }}
+          path: |
+            e2e/build/outputs/connected_android_test_additional_output
+            device-logs
+
+  release:
+    name: Release
+    needs: [test, apk, device]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.apk.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v5
+        with: { name: Patchwork, path: out }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="1.0.$GITHUB_RUN_NUMBER"
+          apk="Patchwork-$version.apk"
+          last=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          git log --no-merges --pretty='- %s' ${last:+"$last"..}HEAD | head -30 > notes.md
+          jq -n --arg name "$version" --argjson code $((1000 + GITHUB_RUN_NUMBER)) \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$apk" \
+            --arg sha "$(sha256sum "out/$apk" | cut -d' ' -f1)" --rawfile notes notes.md \
+            '{versionCode: $code, versionName: $name, url: $url, sha256: $sha, notes: $notes}' > update.json
+          gh release create "v$version" "out/$apk" update.json --title "Patchwork $version" --notes-file notes.md --target "$GITHUB_SHA" --latest
