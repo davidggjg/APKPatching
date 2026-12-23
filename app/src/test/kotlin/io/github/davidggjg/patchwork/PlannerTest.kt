@@ -92,4 +92,10 @@ class PlannerTest {
         assertFailsWith<IllegalArgumentException> { SourceAddress.parse("http://github.com/o/r") }
         assertFailsWith<IllegalArgumentException> { SourceAddress.parse("hello") }
     }
+
+    @Test
+    fun `packages the catalog leaves out are not listed`() {
+        val catalog = Catalog(excluded = listOf("com\\.example\\..*"))
+        assertEquals(listOf(false, false, true), listOf("com.example.app", "COM.Example.b", "org.example.app").map(catalog::isListed))
+    }
 }

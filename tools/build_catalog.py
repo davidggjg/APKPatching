@@ -183,7 +183,8 @@ def main():
     for app in result:
         for item in app["sources"]:
             item["source"] = renumbered[item["source"]]
-    catalog = {"generated": today.strftime("%Y-%m-%d"), "sources": [sources[i] for i in used], "apps": result}
+    catalog = {"generated": today.strftime("%Y-%m-%d"), "sources": [sources[i] for i in used], "apps": result,
+               "excluded": sorted(excluded)}
     if len(result) < 50:
         sys.exit(f"Only {len(result)} apps, which looks like a broken registry. Keeping the old catalog.")
     OUTPUT.write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + "\n")

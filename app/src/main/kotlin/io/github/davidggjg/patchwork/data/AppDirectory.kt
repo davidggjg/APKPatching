@@ -61,7 +61,7 @@ class AppDirectory(private val container: Container) {
             offers.getOrPut(app.packageName) { LinkedHashMap() }.getOrPut(source) { Offer(app.name, app.color, 0) }.patches++
         }
 
-        return (catalog.apps.map { it.`package` } + offers.keys + patched.keys).distinct().map { packageName ->
+        return (catalog.apps.map { it.`package` } + offers.keys.filter(catalog::isListed) + patched.keys).distinct().map { packageName ->
             val entry = catalog.app(packageName)
             val own = offers[packageName].orEmpty()
             val ranked = entry?.sources?.firstOrNull()

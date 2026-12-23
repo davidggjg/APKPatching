@@ -15,9 +15,14 @@ import java.io.File
 data class Catalog(
     val generated: String = "",
     val sources: List<CatalogSource> = emptyList(),
-    val apps: List<CatalogApp> = emptyList()
+    val apps: List<CatalogApp> = emptyList(),
+    /** Patterns of packages that are not listed, whichever source offers something for them. */
+    val excluded: List<String> = emptyList()
 ) {
     private val byPackage by lazy { apps.associateBy { it.`package` } }
+    private val exclusions by lazy { excluded.map { it.toRegex(RegexOption.IGNORE_CASE) } }
+
+    fun isListed(packageName: String) = exclusions.none { it.matches(packageName) }
 
     fun app(packageName: String): CatalogApp? = byPackage[packageName]
 }

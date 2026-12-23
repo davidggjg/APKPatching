@@ -90,7 +90,7 @@ class Engine(private val request: PatchRequest, private val emit: (EngineEvent) 
             keepArchitectures = if (request.slim) keptArchitectures(apk) else emptySet(),
             fileWorkspacePath = workDir.resolve("workspace").apply { mkdirs() },
             progress = PatcherProgress { task, done, total ->
-                emit(EngineEvent.Progress(if (task in BUILD_TASKS) Stage.BUILD else Stage.PATCH, done, total, task.name))
+                emit(EngineEvent.Progress(if (task in BUILD_TASKS) Stage.BUILD else Stage.PATCH, done, total))
             },
             obbFiles = obbFiles
         )
