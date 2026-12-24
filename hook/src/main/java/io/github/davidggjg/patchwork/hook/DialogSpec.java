@@ -32,6 +32,8 @@ public final class DialogSpec {
     }
 
     public final String id;
+    /** A fingerprint of the popup as written. Empty in apps patched before it existed. */
+    public final String revision;
     public final String type;
     public final String title;
     public final String message;
@@ -65,8 +67,14 @@ public final class DialogSpec {
     /** Days of the week as in java.util.Calendar, Sunday being 1. Empty means every day. */
     public final List<Integer> days = new ArrayList<Integer>();
 
+    /** What this device remembers the popup by. An edited popup is a new one, and is due again. */
+    public String historyKey() {
+        return revision.isEmpty() ? id : id + "@" + revision;
+    }
+
     public DialogSpec(JSONObject json) {
         id = json.optString("id", "dialog");
+        revision = json.optString("revision", "");
         type = json.optString("type", TYPE_DIALOG);
         title = json.optString("title", "");
         message = json.optString("message", "");

@@ -27,9 +27,9 @@ class ModelsTest {
     fun `popups are written the way the hook reads them`() {
         val json = PatchworkJson.encodeToString(PopupPack.serializer(), PopupPack(listOf(
             Popup("a", PopupType.SHEET, rules = PopupRules(Frequency.EVERY_N, days = listOf(6)), buttons = listOf(PopupButton("x", ButtonAction.NEVER)),
-                byCode = true, html = "<p>")
+                byCode = true, html = "<p>", revision = "abc123")
         )))
-        listOf("\"dialogs\"", "\"byCode\":true", "\"html\":\"<p>\"", "\"type\":\"sheet\"", "\"frequency\":\"every_n\"", "\"days\":[6]", "\"action\":\"never\"")
+        listOf("\"dialogs\"", "\"byCode\":true", "\"html\":\"<p>\"", "\"type\":\"sheet\"", "\"frequency\":\"every_n\"", "\"days\":[6]", "\"action\":\"never\"", "\"revision\":\"abc123\"")
             .forEach { assertTrue(it in json, "$it is missing in $json") }
     }
 

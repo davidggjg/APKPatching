@@ -36,6 +36,8 @@ import java.util.zip.ZipFile
 private val logger = Logger.getLogger("Finish")
 
 private const val GUARD = "Lio/github/davidggjg/patchwork/hook/DialogGuard;"
+/** Our own code. Its dialogs are the user's, so they must never be guarded, whatever a patch did to it. */
+private const val HOOK = "Lio/github/davidggjg/patchwork/hook/"
 private const val DIALOG = "Landroid/app/Dialog;"
 private const val BUILDER = "Landroid/app/AlertDialog\$Builder;"
 private const val FRAGMENT = "Landroid/app/DialogFragment;"
@@ -80,6 +82,9 @@ private fun guardDialogs(original: Set<String>, apk: File) {
     val added = mutableListOf<String>()
     val changed = mutableListOf<String>()
     classDefForEach {
+        // A patch that touches every class can make our own renderer look changed, and the original
+        // APK has no hook in it to compare with. Excluding it by name is the only safe answer.
+        if (it.type.startsWith(HOOK)) return@classDefForEach
         if (it.type !in original) added += it.type
         else if (it is MutableClass && it.methods.any { method -> method.opensDialogs() }) changed += it.type
     }

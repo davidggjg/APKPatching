@@ -127,7 +127,30 @@ class Engine internal constructor(
             }
             stage(Stage.BUILD)
             patcher.writeApk(output)
+            verifyPopups(output)
             ApkManifest.of(output).packageName
+        }
+    }
+
+    /**
+     * A run that was asked for popups and quietly produced an app without them is the worst kind of
+     * failure: everything looks fine until the app is opened. Say so here instead.
+     */
+    private fun verifyPopups(output: File) {
+        val wanted = request.popups?.popups?.takeIf { it.isNotEmpty() } ?: return
+        ZipFile(output).use { zip ->
+            val config = zip.getEntry("assets/patchwork/dialogs.json")
+            check(config != null) { "The popups did not make it into the app" }
+            val written = zip.getInputStream(config).bufferedReader().readText()
+            check(wanted.all { "\"${it.id}\"" in written }) { "Not all popups made it into the app" }
+            val hook = zip.entries().asSequence()
+                .filter { it.name.matches(Regex("classes\\d*\\.dex")) }
+                .any { entry ->
+                    zip.getInputStream(entry).readBytes()
+                        .toString(Charsets.ISO_8859_1)
+                        .contains("io/github/davidggjg/patchwork/hook/HookProvider")
+                }
+            check(hook) { "The code that shows the popups did not make it into the app" }
         }
     }
 

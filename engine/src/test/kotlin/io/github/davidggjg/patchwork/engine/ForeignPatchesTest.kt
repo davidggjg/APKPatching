@@ -2,6 +2,7 @@ package io.github.davidggjg.patchwork.engine
 
 import app.morphe.patcher.apk.ApkManifest
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
@@ -58,6 +59,11 @@ class ForeignPatchesTest {
                         setAttribute("android:exported", "false")
                     }
                 )
+            }
+            // A patch that sweeps every class also touches the code that shows our own popups.
+            // That must not turn our popups into dialogs of a patch that ask first.
+            if (classDefByOrNull("Lio/github/davidggjg/patchwork/hook/DialogRenderer;") != null) {
+                mutableClassDefBy("Lio/github/davidggjg/patchwork/hook/DialogRenderer;")
             }
             // Right into the app, rather than by a class of its own
             mutableClassDefBy(MAIN).methods.single { it.name == "onCreate" }.addInstructions(
