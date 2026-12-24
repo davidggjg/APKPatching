@@ -140,6 +140,7 @@ fun AppScreen(packageName: String) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var warnVersion by remember { mutableStateOf<ApkFile?>(null) }
+    var warnNoPopup by remember { mutableStateOf<ApkFile?>(null) }
 
     val current = plan
     val untouched = device?.takeIf { (_, patched) -> !patched }?.first
@@ -152,13 +153,19 @@ fun AppScreen(packageName: String) {
         }
     }
 
-    fun begin(file: ApkFile) {
+    fun begin(file: ApkFile, withoutPopups: Boolean = false) {
         val now = plan ?: return
         if (container.runner.flow.value?.isRunning == true) {
             ui.say(context.getString(R.string.one_at_a_time))
         } else {
             val run = RunPlan(file, name, setup, now, container.popupsFor(setup))
             if (run.isEmpty) return ui.say(context.getString(R.string.nothing_chosen))
+            // Making a popup does not put it into an app by itself, and nothing said so. Ask once,
+            // rather than letting the run succeed and the popup simply never appear.
+            if (!withoutPopups && run.popups.isEmpty() && library.popups.isNotEmpty()) {
+                warnNoPopup = file
+                return
+            }
             container.runner.start(run)
         }
         ui.go("run")
@@ -284,6 +291,18 @@ fun AppScreen(packageName: String) {
                 TextButton({ warnVersion = null; get(current?.recommendedVersion) }) { Text(stringResource(R.string.get_right_version)) }
             },
             dismissButton = { TextButton({ warnVersion = null; begin(file) }) { Text(stringResource(R.string.patch_anyway)) } }
+        )
+    }
+
+    warnNoPopup?.let { file ->
+        AlertDialog(
+            onDismissRequest = { warnNoPopup = null },
+            title = { Text(stringResource(R.string.no_popup_chosen)) },
+            text = { Text(stringResource(R.string.no_popup_chosen_text)) },
+            confirmButton = {
+                TextButton({ warnNoPopup = null }) { Text(stringResource(R.string.choose_popup)) }
+            },
+            dismissButton = { TextButton({ warnNoPopup = null; begin(file, withoutPopups = true) }) { Text(stringResource(R.string.patch_anyway)) } }
         )
     }
 }

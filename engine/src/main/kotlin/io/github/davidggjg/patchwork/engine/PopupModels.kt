@@ -31,7 +31,13 @@ data class Popup(
     val byCode: Boolean = false,
     /** A whole web page. `CodePage.java` of the hook module says what it can call. */
     val html: String = "",
-    val rules: PopupRules = PopupRules()
+    val rules: PopupRules = PopupRules(),
+    /**
+     * A fingerprint of everything above, filled in as the popup goes into an app. The patched app
+     * remembers what it showed by id and revision, so editing a popup and patching again shows the
+     * new one, while an unchanged "once" popup still shows only once.
+     */
+    val revision: String = ""
 )
 
 @Serializable
