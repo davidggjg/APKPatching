@@ -1,7 +1,9 @@
 package io.github.davidggjg.patchwork.data
 
 import io.github.davidggjg.patchwork.engine.BundleInspector
+import io.github.davidggjg.patchwork.engine.AppReport
 import io.github.davidggjg.patchwork.engine.IconChoice
+import io.github.davidggjg.patchwork.engine.MadePatch
 import io.github.davidggjg.patchwork.engine.PatchInfo
 import io.github.davidggjg.patchwork.engine.VersionSupport
 
@@ -44,8 +46,14 @@ data class AppPlan(
     val versions: List<VersionChoice>,
     val color: Int?,
     val name: String?,
-    val signatures: Set<String>
+    val signatures: Set<String>,
+    /** What was made of the app itself, next to what the sources have for it. */
+    val made: List<PlannedMade> = emptyList()
 ) {
+    /** Whether someone made patches for this app in particular. */
+    val isKnown get() = sources.any { it.own.isNotEmpty() }
+    val patchCount get() = selected.size + made.count { it.selected }
+
     val selected get() = sources.filter { it.active }.flatMap { source -> source.patches.filter { it.selected } }
     val recommendedVersion get() = versions.firstOrNull()?.version
 
@@ -60,11 +68,16 @@ data class AppPlan(
     fun supports(version: String) = versions.isEmpty() || versions.any { it.version == version && it.isFull }
 }
 
+data class PlannedMade(val patch: MadePatch, val selected: Boolean)
+
+/** Stands for the patches made for an app where others have the id of a source. */
+const val MADE = "made"
+
 private val LOOKS = Regex("(app|launcher|custom) icon|branding|app name", RegexOption.IGNORE_CASE)
 
 object Planner {
     /** @param sdk The Android version of the device, which some versions of an app are too new for. */
-    fun plan(packageName: String, setup: AppSetup, sources: List<LoadedSource>, catalog: Catalog, sdk: Int): AppPlan {
+    fun plan(packageName: String, setup: AppSetup, sources: List<LoadedSource>, catalog: Catalog, sdk: Int, report: AppReport? = null): AppPlan {
         val usable = sources.filter { it.isUsable }
         val keyed = usable.associate { it.source.id to BundleInspector.keyed(it.info!!.patches, packageName) }
         val recommended = recommend(packageName, usable, catalog)
@@ -87,6 +100,8 @@ object Planner {
         }.sortedWith(compareByDescending<PlannedSource> { it.recommended }.thenByDescending { it.own.size })
 
         val chosen = planned.filter { it.active }.flatMap { source -> source.patches.filter { it.selected } }.map { it.info }
+        // Next to patches of someone who knows the app they are an extra to ask for
+        val alone = planned.none { it.active && it.own.isNotEmpty() }
         val support = planned.flatMap { it.patches }.flatMap { it.info.apps }.filter { it.packageName == packageName }
         return AppPlan(
             packageName = packageName,
@@ -94,7 +109,8 @@ object Planner {
             versions = rankVersions(packageName, chosen, sdk),
             color = support.firstNotNullOfOrNull { it.color },
             name = support.firstNotNullOfOrNull { it.name },
-            signatures = support.flatMapTo(LinkedHashSet()) { it.signatures }
+            signatures = support.flatMapTo(LinkedHashSet()) { it.signatures },
+            made = report?.patches.orEmpty().map { PlannedMade(it, setup.made[it.key] ?: (alone && it.recommended)) }
         )
     }
 

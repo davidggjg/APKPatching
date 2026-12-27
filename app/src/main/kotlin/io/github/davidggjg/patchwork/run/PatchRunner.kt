@@ -11,6 +11,7 @@ import io.github.davidggjg.patchwork.apk.ApkFile
 import io.github.davidggjg.patchwork.data.AppPlan
 import io.github.davidggjg.patchwork.data.AppSetup
 import io.github.davidggjg.patchwork.data.HistoryEntry
+import io.github.davidggjg.patchwork.data.MADE
 import io.github.davidggjg.patchwork.data.RunResult
 import io.github.davidggjg.patchwork.data.UsedSource
 import io.github.davidggjg.patchwork.engine.BundleSelection
@@ -45,11 +46,13 @@ data class RunPlan(
                 source.loaded.source.id, source.loaded.source.name, source.loaded.source.version.orEmpty(),
                 source.patches.filter { it.selected }.map { it.key }
             )
-        }.filter { it.patches.isNotEmpty() }
+        }.plus(UsedSource(MADE, MADE, apk.version, made.map { it.key })).filter { it.patches.isNotEmpty() }
+
+    val made get() = plan.made.filter { it.selected }.map { it.patch }
 
     /** The same run with [patch] left out, of [sourceName] when that is known. */
     fun without(patch: String, sourceName: String?): RunPlan = copy(
-        plan = plan.copy(sources = plan.sources.map { source ->
+        plan = plan.copy(made = plan.made.map { if (sourceName == null && it.patch.key == patch) it.copy(selected = false) else it }, sources = plan.sources.map { source ->
             if (sourceName != null && source.loaded.source.name != sourceName) source
             else source.copy(patches = source.patches.map { if (it.key == patch) it.copy(selected = false) else it })
         })
@@ -166,6 +169,7 @@ class PatchRunner(private val context: Context, private val container: Container
                 BundleSelection(origin.name, container.sources.bundleFile(origin).path, patches, plan.setup.options[origin.id].orEmpty())
             },
             popups = plan.popups.takeIf { it.isNotEmpty() }?.let(::PopupPack),
+            made = plan.made,
             appLabel = plan.setup.label.trim().ifEmpty { null },
             keystore = container.keystore,
             device = DeviceRef(

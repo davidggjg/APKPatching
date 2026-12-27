@@ -86,6 +86,8 @@ data class AppSetup(
     /** By source, patch and option. */
     val options: Map<String, Map<String, Map<String, JsonElement>>> = emptyMap(),
     val popups: Set<String> = emptySet(),
+    /** By key, whether a patch made for this very app is on. */
+    val made: Map<String, Boolean> = emptyMap(),
     val label: String = "",
     /** Whose icon the app shows, or null for the original unless a patch was picked to change it. */
     val icon: IconChoice? = null,

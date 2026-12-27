@@ -12,8 +12,10 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -27,12 +29,15 @@ private const val TARGET = "org.quantumbadger.redreader"
 // The first name of ours is taken: run-on-emulator.sh installs an app that has it, signed by another key
 private const val PATCHED = "patchwork2.$TARGET"
 
+private const val NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+
 // One version of it, so what somebody else releases next cannot fail this
 private const val SOURCE = "https://github.com/hxreborn/morphe-patches/releases/download/v1.110.0/patches-1.110.0.mpp"
 
 /**
  * The whole way a user goes, on a real Android: write a popup, add a source, patch an installed app,
- * install it next to the original, see the popup in it, and then patch it again and update it. Nothing
+ * install it next to the original, see the popup in it, patch it again and update it, and then have it read
+ * and patched with what came out of that. Nothing
  * that was installed is removed or changed along the way.
  *
  * Expects RedReader to be installed (tools/fetch-test-data.sh has it) and the device to speak English.
@@ -124,6 +129,33 @@ class JourneyTest {
         assertEquals("The signature changed", own, certificate(PATCHED))
         assertEquals("The original was touched", original, certificate(TARGET))
 
+        // Patches made of what is in the app itself, all of them at once
+        device.executeShellCommand("am start -W -n $APP/.MainActivity --es route home")
+        tap("RedReader")
+        see("Overview", "the app screen")
+        SystemClock.sleep(1500)
+        scrollTo("Learn the app").click()
+        scrollTo("Go through the patches", 60_000)
+        picture("learned")
+        scrollTo("Go through the patches").click()
+        see("Made for this app", "the patches that were made")
+        tap("Select")
+        tap("All")
+        see("Allow screenshots", "the patch for screenshots")
+        SystemClock.sleep(1000)
+        picture("learned-patches")
+        assertTrue("There was nothing to refuse", NOTIFICATIONS in permissions(PATCHED))
+        run("patching with what was learned")
+        tap("Install")
+        findOrNull(installer("(?i)install|update"), 15_000)?.click()
+        find(By.text("Open").pkg(APP), "the app with the patches made for it", 120_000)
+        assertFalse("It can still ask to notify", NOTIFICATIONS in permissions(PATCHED))
+        tap("Open")
+        assertTrue("The app with the patches made for it does not start", device.wait(Until.hasObject(By.pkg(PATCHED).depth(0)), 30_000))
+        SystemClock.sleep(4000)
+        picture("learned-in-app")
+        assertTrue("The app with the patches made for it closed again", device.hasObject(By.pkg(PATCHED).depth(0)))
+
         device.executeShellCommand("am start -W -n $APP/.MainActivity --es route home")
         tap("History")
         SystemClock.sleep(1000)
@@ -167,7 +199,9 @@ class JourneyTest {
         device.waitForIdle(2000)
     }
 
-    private fun scrollTo(text: String): UiObject2 {
+    /** @param patience How long it may take to appear where the screen is now, before it is looked for further down. */
+    private fun scrollTo(text: String, patience: Long = 0): UiObject2 {
+        if (patience > 0) device.wait(Until.hasObject(By.text(text)), patience)
         repeat(15) {
             device.findObject(By.text(text))?.let { found ->
                 // Not behind the bar at the bottom
@@ -185,6 +219,9 @@ class JourneyTest {
     } catch (_: PackageManager.NameNotFoundException) {
         null
     }
+
+    private fun permissions(packageName: String): List<String> =
+        packages.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions?.toList().orEmpty()
 
     private val folder = File(
         InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")

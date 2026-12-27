@@ -35,14 +35,19 @@ import io.github.davidggjg.patchwork.data.Source
 import io.github.davidggjg.patchwork.data.SourceRepository
 import io.github.davidggjg.patchwork.data.ThemeMode
 import io.github.davidggjg.patchwork.data.UsedSource
+import io.github.davidggjg.patchwork.engine.AppReport
 import io.github.davidggjg.patchwork.engine.AppSupport
 import io.github.davidggjg.patchwork.engine.BundleInfo
 import io.github.davidggjg.patchwork.engine.Frequency
 import io.github.davidggjg.patchwork.engine.IconChoice
+import io.github.davidggjg.patchwork.engine.MadeKind
+import io.github.davidggjg.patchwork.engine.MadePatch
+import io.github.davidggjg.patchwork.engine.Nag
 import io.github.davidggjg.patchwork.engine.OptionInfo
 import io.github.davidggjg.patchwork.engine.OptionKind
 import io.github.davidggjg.patchwork.engine.PatchInfo
 import io.github.davidggjg.patchwork.engine.PatchworkJson
+import io.github.davidggjg.patchwork.engine.PermissionGroup
 import io.github.davidggjg.patchwork.engine.Popup
 import io.github.davidggjg.patchwork.engine.PopupButton
 import io.github.davidggjg.patchwork.engine.PopupRules
@@ -223,6 +228,62 @@ class ScreensTest {
         compose.onNodeWithText("חיפוש פאצ'").performTextInput("hide ad")
         settle()
         compose.onNodeWithText("הסתרת פרסומות").assertExists()
+    }
+
+    /** Nobody made patches for this one, so it is read, and patches are made of what was found. */
+    @Test
+    fun learnedApp() {
+        val bank = "com.example.bank"
+        val report = AppReport(
+            packageName = bank, versionCode = 1, classes = 18_204, methods = 96_310, screens = 41, beyondReach = listOf("Pangle"),
+            patches = listOf(
+                MadePatch(MadeKind.ADS, "Google AdMob", "Google AdMob", places = 5, examples = listOf("BaseAdView.loadAd")),
+                MadePatch(MadeKind.TRACKER, "AppsFlyer", "AppsFlyer", places = 2),
+                MadePatch(MadeKind.NAG, Nag.RATE.name, places = 1, examples = listOf("MainActivity.showRateDialog")),
+                MadePatch(MadeKind.PERMISSION, PermissionGroup.LOCATION.name, places = 2),
+                MadePatch(MadeKind.SCREENSHOTS, places = 1, examples = listOf("BaseActivity.onCreate")),
+                MadePatch(MadeKind.SWITCH, "server:new_transfer_screen", "new transfer screen", turnOn = true, places = 1, examples = listOf("Flags.a"))
+            )
+        )
+        File(context.filesDir, "learned").mkdirs()
+        File(context.filesDir, "learned/$bank.json").writeText(PatchworkJson.encodeToString(AppReport.serializer(), report))
+        open()
+        go("app/$bank")
+        // Nothing to read yet, but what was learned earlier is still known
+        compose.onNodeWithText("האפליקציה נלמדה").assertExists()
+        container.choose(ApkFile("/x.apk", bank, "Bank", "5.1", 1))
+        settle()
+        assertEquals(report, container.learner.of(bank)?.report)
+        assertEquals(listOf("ads:Google AdMob", "tracker:AppsFlyer", "nag:RATE"), container.plan(bank).made.filter { it.selected }.map { it.patch.key })
+        picture("learned")
+
+        compose.onNodeWithText("פאצ'ים (3)").performClick()
+        settle()
+        picture("learned-patches")
+        compose.onNodeWithText("לאפשר צילומי מסך").performClick()
+        settle()
+        compose.onNodeWithText("BaseActivity.onCreate", substring = true).assertExists()
+        container.editSetup(bank) { it.copy(made = mapOf("screenshots" to true, "nag:RATE" to false)) }
+        settle()
+        val run = RunPlan(ApkFile("/x.apk", bank, "Bank", "5.1", 1), "Bank", container.setup(bank), container.plan(bank), emptyList())
+        assertEquals(listOf("ads:Google AdMob", "tracker:AppsFlyer", "screenshots"), run.sources.single().patches)
+        assertEquals(listOf("ads:Google AdMob", "tracker:AppsFlyer"), run.without("screenshots", null).made.map { it.key })
+    }
+
+    /** What cannot be read says so, and can be tried again. */
+    @Test
+    fun unreadableApp() {
+        val bank = "com.example.bank"
+        val file = File(context.cacheDir, "bad.apk").apply { writeText("no app") }
+        open()
+        go("app/$bank")
+        container.choose(ApkFile(file.path, bank, "Bank", "5.1", 1))
+        // The screen itself starts the reading, so the thread it is on may not wait for it
+        repeat(10) { if (container.learner.of(bank)?.error == null) settle() }
+        settle()
+        compose.onNodeWithText("לא הצלחתי לקרוא את האפליקציה").assertExists()
+        compose.onNodeWithText("ניסיון נוסף").assertExists()
+        assertEquals(0, container.plan(bank).patchCount)
     }
 
     @Test

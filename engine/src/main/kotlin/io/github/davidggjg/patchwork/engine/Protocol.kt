@@ -23,6 +23,8 @@ data class PatchRequest(
     val packageName: String,
     val bundles: List<BundleSelection> = emptyList(),
     val popups: PopupPack? = null,
+    /** Patches made for this very app by [AppReader]. */
+    val made: List<MadePatch> = emptyList(),
     val appLabel: String? = null,
     val keystore: KeystoreRef,
     val device: DeviceRef,

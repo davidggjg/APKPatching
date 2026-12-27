@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.davidggjg.patchwork.R
 import io.github.davidggjg.patchwork.data.HistoryEntry
+import io.github.davidggjg.patchwork.data.MADE
 import io.github.davidggjg.patchwork.data.RunResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -170,12 +171,11 @@ fun HistoryEntryScreen(id: String) {
             entry.sources.forEach { source ->
                 Patch {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(source.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text(if (source.id == MADE) stringResource(R.string.made_for_app) else source.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                         Tag(source.version)
                     }
                     Spacer(Modifier.padding(top = 8.dp))
-                    val words = translations()
-                    source.patches.forEach { patch -> Text("•  ${words.of(patch) ?: patch}", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium) }
+                    source.patches.forEach { patch -> Text("•  ${patchName(patch, source.id == MADE)}", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium) }
                 }
             }
             if (entry.popups.isNotEmpty()) Patch {

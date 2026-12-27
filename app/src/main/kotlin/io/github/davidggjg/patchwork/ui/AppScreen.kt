@@ -124,19 +124,29 @@ fun AppScreen(packageName: String) {
     val apps by container.directory.apps.collectAsStateWithLifecycle()
     val setup = setups[packageName] ?: AppSetup()
 
-    val plan by produceState<AppPlan?>(null, setup, sources, catalog) {
+    val learned by container.learner.flow.collectAsStateWithLifecycle()
+    val learning = learned[packageName]
+
+    val plan by produceState<AppPlan?>(null, setup, sources, catalog, learning?.report) {
         value = withContext(Dispatchers.Default) { container.plan(packageName, setup) }
     }
     val device by produceState<Pair<InstalledApp, Boolean>?>(null, packageName, onDevice) {
         value = withContext(Dispatchers.IO) { container.apks.installed(packageName)?.let { it to container.isPatched(it) } }
     }
     LaunchedEffect(packageName) {
+        withContext(Dispatchers.IO) { container.learner.recall(packageName) }
         if (packageName !in container.chosen.value) container.apks.original(packageName)?.let(container::choose)
     }
 
     val listed = apps?.firstOrNull { it.packageName == packageName }
     val apk = chosen[packageName]
     val name = listed?.name ?: device?.first?.label ?: apk?.label ?: plan?.name ?: packageName
+    // Nobody made patches for it, or some were made of it before and this is another version
+    val isAlone = plan?.isKnown == false && catalog.apps.isNotEmpty() && catalog.app(packageName) == null && catalog.isListed(packageName)
+    val wasLearned = learning?.report != null || setup.made.isNotEmpty()
+    LaunchedEffect(apk, isAlone, wasLearned) {
+        if (apk != null && (isAlone || wasLearned)) container.learner.learn(apk)
+    }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var warnVersion by remember { mutableStateOf<ApkFile?>(null) }
@@ -154,6 +164,11 @@ fun AppScreen(packageName: String) {
 
     fun begin(file: ApkFile) {
         val now = plan ?: return
+        // What was made for one version may be somewhere else in the next
+        if (now.made.any { it.selected } && !container.learner.knows(file)) {
+            container.learner.learn(file)
+            return ui.say(context.getString(R.string.learn_first))
+        }
         if (container.runner.flow.value?.isRunning == true) {
             ui.say(context.getString(R.string.one_at_a_time))
         } else {
@@ -221,7 +236,7 @@ fun AppScreen(packageName: String) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        val patches = current.selected.size
+                        val patches = current.patchCount
                         Text(pluralStringResource(R.plurals.patches, patches, patches), style = MaterialTheme.typography.titleSmall)
                         val popups = container.popupsFor(setup).size
                         Text(
@@ -258,7 +273,7 @@ fun AppScreen(packageName: String) {
             PrimaryTabRow(tab, containerColor = MaterialTheme.colorScheme.background) {
                 Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.overview)) })
                 Tab(tab == 1, { tab = 1 }, text = {
-                    Text(stringResource(R.string.patches_tab, current?.selected?.size ?: 0))
+                    Text(stringResource(R.string.patches_tab, current?.patchCount ?: 0))
                 })
             }
             if (current == null) Loading()
@@ -270,7 +285,16 @@ fun AppScreen(packageName: String) {
                             ?.let { Suggestion(it, ranked.patches, index == 0) }
                     }
                 }
-                Overview(packageName, name, listed?.icon, current, setup, device, input, suggestions, library.popups.isNotEmpty(), ::get)
+                Overview(packageName, name, listed?.icon, current, setup, device, input, suggestions, library.popups.isNotEmpty(), ::get) {
+                    if (catalog.isListed(packageName)) LearnCard(
+                        learning, current,
+                        onLearn = when (input) {
+                            is Input.Ready -> ({ container.learner.learn(input.apk) })
+                            is Input.Installed -> ({ takeInstalled(container.learner::learn) })
+                            else -> null
+                        }
+                    ) { tab = 1 }
+                }
             } else Patches(packageName, current, setup)
         }
     }
@@ -311,7 +335,8 @@ private fun AppMenu(
 @Composable
 private fun Overview(
     packageName: String, name: String, icon: String?, plan: AppPlan, setup: AppSetup,
-    device: Pair<InstalledApp, Boolean>?, input: Input?, suggestions: List<Suggestion>, hasPopups: Boolean, get: (String?) -> Unit
+    device: Pair<InstalledApp, Boolean>?, input: Input?, suggestions: List<Suggestion>, hasPopups: Boolean, get: (String?) -> Unit,
+    learn: @Composable () -> Unit
 ) {
     val ui = LocalUi.current
     val container = ui.container
@@ -371,6 +396,10 @@ private fun Overview(
             }
         }
 
+        // First where there is nothing else, and an extra next to patches of someone who knows the app
+        val isOnlyWay = !plan.isKnown && suggestions.isEmpty()
+        if (isOnlyWay) item("learn") { learn() }
+
         if (plan.sources.isNotEmpty() || suggestions.any { !it.isBest }) item("sources") { SectionTitle(stringResource(R.string.sources_title)) }
         // Sources that only have patches for any app are of no interest next to ones made for this app
         val own = plan.sources.filter { it.own.isNotEmpty() || it.active }.ifEmpty { plan.sources }
@@ -391,6 +420,8 @@ private fun Overview(
                 }
             }
         }
+
+        if (!isOnlyWay) item("learn") { learn() }
 
         item("popups") {
             SectionTitle(stringResource(R.string.tab_popups)) {
@@ -595,6 +626,7 @@ private fun Patches(packageName: String, plan: AppPlan, setup: AppSetup) {
     val container = LocalUi.current.container
     var query by rememberSaveable { mutableStateOf("") }
     var showUniversal by rememberSaveable { mutableStateOf(false) }
+    var showSwitches by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<PlannedPatch?>(null) }
     val active = plan.sources.filter { it.active }
 
@@ -608,7 +640,7 @@ private fun Patches(packageName: String, plan: AppPlan, setup: AppSetup) {
 
     val words = translations()
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (active.isEmpty()) {
+        if (active.isEmpty() && plan.made.isEmpty()) {
             item("empty") { Empty(Icons.Rounded.Extension, stringResource(R.string.no_patches), stringResource(R.string.no_patches_text)) }
             return@LazyColumn
         }
@@ -618,6 +650,9 @@ private fun Patches(packageName: String, plan: AppPlan, setup: AppSetup) {
             wanted.isEmpty() || listOf(it.info.name, it.info.description, words.of(it.info.name), words.of(it.info.description)).any { text -> text?.contains(wanted, true) == true }
         }
 
+        madeRows(plan.made, wanted, showSwitches, { showSwitches = !showSwitches }) { changes ->
+            container.editSetup(packageName) { old -> old.copy(made = changes?.let { old.made + it } ?: emptyMap()) }
+        }
         active.forEach { source ->
             val own = source.own.found()
             if (own.isNotEmpty()) {
@@ -693,10 +728,15 @@ private fun LazyListScope.patchRows(
 
 @Composable
 private fun SourceTitle(source: PlannedSource, onDefaults: () -> Unit, onAll: () -> Unit, onNone: () -> Unit) {
+    SelectTitle(source.loaded.source.name, "${source.own.count { it.selected }}/${source.own.size}", onDefaults, onAll, onNone)
+}
+
+@Composable
+fun SelectTitle(title: String, count: String, onDefaults: () -> Unit, onAll: () -> Unit, onNone: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SectionTitle(source.loaded.source.name) {
+    SectionTitle(title) {
         Text(
-            "${source.own.count { it.selected }}/${source.own.size}", style = MaterialTheme.typography.labelLarge,
+            count, style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         TextButton({ open = true }) {

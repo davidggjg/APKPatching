@@ -36,6 +36,7 @@ dependencies {
     api(libs.serialization.json)
     api(libs.morphe.patcher)
     implementation(libs.smali.dexlib2)
+    implementation(libs.arsclib)
     implementation(libs.coroutines.core)
     dexer(libs.r8)
     hookClasses(project(":hook"))
@@ -43,7 +44,7 @@ dependencies {
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.junit)
-    testImplementation(libs.arsclib)
+    testImplementation(libs.smali)
 }
 
 /** Turns a library into the one dex file that is merged into an app. */

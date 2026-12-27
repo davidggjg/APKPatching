@@ -74,7 +74,8 @@ class Engine internal constructor(
         }
         val builtIn = listOfNotNull(request.popups?.takeIf { it.popups.isNotEmpty() }?.let(BuiltInPatches::popups))
         extra.forEach { it.applyOptions(emptyMap<String, JsonElement>().withOriginalIcon(it)) }
-        return (fromBundles + (extra + builtIn).map { Chosen(it.name!!, null, it) }).also {
+        val made = MadePatches.of(request.made, request.packageName).map { (made, patch) -> Chosen(made.key, null, patch) }
+        return (fromBundles + made + (extra + builtIn).map { Chosen(it.name!!, null, it) }).also {
             check(it.isNotEmpty() || !request.appLabel.isNullOrBlank() || request.icon == IconChoice.CUSTOM || request.separate) { "Nothing was chosen to patch" }
         }
     }

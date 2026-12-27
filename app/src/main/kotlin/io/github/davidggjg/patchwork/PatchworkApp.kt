@@ -20,6 +20,7 @@ import io.github.davidggjg.patchwork.data.HistoryEntry
 import io.github.davidggjg.patchwork.data.JsonStore
 import io.github.davidggjg.patchwork.data.OptionFiles
 import io.github.davidggjg.patchwork.data.Planner
+import io.github.davidggjg.patchwork.data.Learner
 import io.github.davidggjg.patchwork.data.PopupLibrary
 import io.github.davidggjg.patchwork.data.Settings
 import io.github.davidggjg.patchwork.data.Source
@@ -96,6 +97,7 @@ class Container(private val context: Context) {
     val installer = Installer(context)
     val downloads = ApkDownloads(http, apks, scope)
     val selfUpdate = SelfUpdate(context, http)
+    val learner = Learner(File(context.filesDir, "learned"), scope)
     val directory = AppDirectory(this)
     val runner = PatchRunner(context, this)
     val backups = BackupManager(context, this)
@@ -121,7 +123,7 @@ class Container(private val context: Context) {
         setups.update { it + (packageName to change(it[packageName] ?: AppSetup())) }
 
     fun plan(packageName: String, setup: AppSetup = setup(packageName)): AppPlan =
-        Planner.plan(packageName, setup, sources.flow.value, catalog.flow.value, Build.VERSION.SDK_INT)
+        Planner.plan(packageName, setup, sources.flow.value, catalog.flow.value, Build.VERSION.SDK_INT, learner.of(packageName)?.report)
 
     fun popupsFor(setup: AppSetup): List<Popup> =
         popups.value.popups.filter { it.everywhere || it.popup.id in setup.popups }.map { it.popup }
