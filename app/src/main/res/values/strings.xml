@@ -69,6 +69,7 @@
     <string name="check_app_update">Update Patchwork</string>
     <string name="check_updates">Check for updates</string>
     <string name="choose_file">Choose a file</string>
+    <string name="choose_popup">Choose a popup</string>
     <string name="choose_folder">Choose a folder</string>
     <string name="chosen">Chosen</string>
     <string name="clear">Clear</string>
@@ -187,6 +188,8 @@
     <string name="no_limit">No limit</string>
     <string name="no_patches_text">Add a source for this app in the overview.</string>
     <string name="no_patches">No patches yet</string>
+    <string name="no_popup_chosen_text">You have popups, but none of them is chosen for this app, so none will show in it. Turn one on in the list below, or mark it as going into every app.</string>
+    <string name="no_popup_chosen">No popup chosen for this app</string>
     <string name="no_popups_for_app">You have no popups yet. Create one and it can show up in this app.</string>
     <string name="no_popups_text">Write what everyone who opens the patched app will see, and decide when it shows up.</string>
     <string name="no_popups">Popups of your own</string>

@@ -64,6 +64,11 @@ public final class DialogRenderer {
             this.dialog = dialog;
         }
 
+        /** Whether the popup really is on screen, and not only built. */
+        public boolean isShowing() {
+            return !closed && dialog.isShowing();
+        }
+
         /** Takes the popup off the screen without telling the listener. */
         public void discard() {
             closed = true;

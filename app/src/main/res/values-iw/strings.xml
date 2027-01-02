@@ -68,6 +68,7 @@
     <string name="check_app_update">עדכון Patchwork</string>
     <string name="check_updates">בדיקת עדכונים</string>
     <string name="choose_file">בחירת קובץ</string>
+    <string name="choose_popup">לבחירת דיאלוג</string>
     <string name="choose_folder">בחירת תיקייה</string>
     <string name="chosen">נבחר</string>
     <string name="clear">ניקוי</string>
@@ -186,6 +187,8 @@
     <string name="no_limit">ללא הגבלה</string>
     <string name="no_patches_text">אפשר להוסיף מקור לאפליקציה הזו בלשונית הסקירה.</string>
     <string name="no_patches">עדיין אין פאצ\'ים</string>
+    <string name="no_popup_chosen_text">יש לך דיאלוגים, אבל אף אחד מהם לא נבחר לאפליקציה הזו, אז אף אחד לא יופיע בה. אפשר להדליק אחד ברשימה למטה, או לסמן אותו כנכנס לכל אפליקציה.</string>
+    <string name="no_popup_chosen">לא נבחר דיאלוג לאפליקציה הזו</string>
     <string name="no_popups_for_app">עדיין אין לך דיאלוגים. אפשר ליצור אחד והוא יוצג באפליקציה הזו.</string>
     <string name="no_popups_text">כתבו מה יראה כל מי שיפתח את האפליקציה המותאמת, וקבעו מתי זה יופיע.</string>
     <string name="no_popups">דיאלוגים משלך</string>

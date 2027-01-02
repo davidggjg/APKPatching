@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, muse/fix-dialog-not-showing]
     paths-ignore: ["**.md", "docs/**"]
   pull_request:
   workflow_dispatch:
@@ -46,6 +46,8 @@ jobs:
     name: APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: write
     outputs:
       signed: ${{ steps.key.outputs.signed }}
     steps:
@@ -95,6 +97,16 @@ jobs:
         with:
           name: Patchwork
           path: out/*.apk
+
+      # Only on the fix branch: a prerelease is how the APK gets back to David.
+      # It is not a real release and never touches main.
+      - name: Hand the APK back
+        if: github.ref == 'refs/heads/muse/fix-dialog-not-showing'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="fix-dialog-$GITHUB_RUN_NUMBER"
+          gh release create "$tag" out/*.apk --title "Patchwork dialog fix (test)" --notes "Test build from the muse/fix-dialog-not-showing branch. Not a release." --target "$GITHUB_SHA" --prerelease
 
   device:
     name: Android ${{ matrix.api }}

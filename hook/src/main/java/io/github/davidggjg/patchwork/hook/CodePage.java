@@ -68,6 +68,14 @@ final class CodePage {
         // Shown once it is drawn, so that it does not come in pieces. What cannot be seen at all is not drawn
         view.setAlpha(0.01f);
         view.loadDataWithBaseURL(HOME, html, "text/html", "utf-8", null);
+        // A page that waits on something that never arrives must still become visible. An invisible
+        // popup that covers the screen is worse than one that comes in pieces.
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (view.getAlpha() < 1f) Client.show(view);
+            }
+        }, 1500);
         return view;
     }
 
@@ -100,6 +108,12 @@ final class CodePage {
 
         private static void show(WebView view) {
             view.animate().alpha(1).setStartDelay(50).setDuration(120).start();
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+            // Whatever did load is better than a screen that stays invisible
+            show(view);
         }
 
         /** A link leaves for the browser, and the popup stays what it is. */
